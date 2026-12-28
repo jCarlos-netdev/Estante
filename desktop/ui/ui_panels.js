@@ -39,7 +39,7 @@
     edRelLabel,
     edRelDirected,
     relTypeChips,
-    relArrowPreview,
+    btnSwapRelDir,
   } = els;
 
   function renderSidebar() {
@@ -259,8 +259,10 @@
       if (document.activeElement !== edRelLabel) edRelLabel.value = rel.label;
       edRelDirected.checked = Boolean(rel.isDirected);
       const col = relTypeInfo(rel.relationType).color;
-      relArrowPreview.textContent = rel.isDirected ? "→" : "—";
-      relArrowPreview.style.color = col;
+      if (btnSwapRelDir) {
+        btnSwapRelDir.style.color = col;
+        btnSwapRelDir.style.borderColor = col + "88";
+      }
 
       relTypeChips.innerHTML = "";
       for (const rt of RELATION_TYPES) {

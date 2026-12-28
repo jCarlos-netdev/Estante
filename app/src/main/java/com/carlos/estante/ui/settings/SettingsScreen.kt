@@ -309,7 +309,7 @@ fun SettingsScreen(
                 runCatching {
                     val json = repository.exportBackupJson()
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
                             stream.write(json.toByteArray(Charsets.UTF_8))
                         } ?: error("Não foi possível abrir o arquivo para gravação")
                     }
@@ -347,7 +347,7 @@ fun SettingsScreen(
                 runCatching {
                     val csv = repository.exportCsv()
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
                             stream.write(csv.toByteArray(Charsets.UTF_8))
                         } ?: error("Não foi possível gravar o arquivo CSV")
                     }

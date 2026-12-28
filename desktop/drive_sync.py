@@ -2,7 +2,7 @@
 Zero-dependency Google Drive REST API v3 + OAuth 2.0 PKCE sync client for Estante Desktop.
 Uses ONLY Python standard library so it works out-of-the-box on both Windows and Linux.
 
-Shares the exact same `estante_backup.json` file inside Google Drive's private
+Shares the exact same `estante-backup.json` file inside Google Drive's private
 `appDataFolder` as the Estante Android app (requires a Desktop OAuth client created
 inside the same Google Cloud Project as the Android OAuth client).
 """
@@ -173,11 +173,12 @@ class EstanteDriveSync:
 
                 ok = result_box["code"] is not None
                 html = (
-                    "<html><body style='font-family:system-ui;background:#141924;color:#f8faff;"
+                    "<html><body style='font-family:system-ui,-apple-system,sans-serif;background:#14100E;color:#F3EDE2;"
                     "display:flex;align-items:center;justify-content:center;height:100vh;margin:0'>"
-                    "<div style='background:#202838;border:1px solid #4e5f7e;border-radius:16px;padding:28px 36px;text-align:center'>"
-                    f"<h2>{'Conectado ao Google Drive!' if ok else 'Falha na autorização'}</h2>"
-                    "<p style='color:#c4d0e5'>Você já pode fechar esta aba e voltar para o Estante.</p>"
+                    "<div style='background:#1F1916;border:1px solid #382E29;border-radius:18px;padding:28px 36px;text-align:center'>"
+                    "<div style='font-family:Georgia,serif;font-size:22px;font-weight:700;color:#DF9243;margin-bottom:8px'>estante.</div>"
+                    f"<h2 style='margin:0 0 8px 0;font-family:Georgia,serif'>{'Conectado ao Google Drive!' if ok else 'Falha na autorização'}</h2>"
+                    "<p style='color:#BFB5A6;margin:0'>Você já pode fechar esta aba e voltar para o Estante.</p>"
                     "</div></body></html>"
                 ).encode("utf-8")
                 self.send_response(200)
@@ -387,13 +388,20 @@ class EstanteDriveSync:
                         "message": "Nenhum backup encontrado ainda no Google Drive. Faça um backup pelo celular primeiro.",
                         "status": self.get_status(),
                     }
+                deleted_books = backup.get("deletedBooks") or {}
                 books_out = []
                 for b in backup.get("books") or []:
+                    key = book_key(b)
+                    deleted_at = deleted_books.get(key)
+                    if deleted_at is not None and (b.get("updatedAt") or 0) <= deleted_at:
+                        continue
                     books_out.append(
                         {
-                            "key": book_key(b),
+                            "key": key,
                             "title": b.get("title", "Sem título"),
                             "authors": b.get("authors", ""),
+                            "seriesName": b.get("seriesName"),
+                            "seriesOrder": b.get("seriesOrder"),
                             "characters": b.get("characters") or [],
                             "relations": b.get("characterRelations") or [],
                             "updatedAt": b.get("updatedAt", 0),
@@ -415,8 +423,8 @@ class EstanteDriveSync:
         relations: list[dict[str, Any]],
     ) -> dict[str, Any]:
         """
-        Safely downloads the latest `estante_backup.json` from Drive, updates ONLY the target book's
-        characters & characterRelations (bumping updatedAt), and uploads back to the same fileId.
+        Safely downloads the latest `estante-backup.json` from Drive, updates ONLY the target book's
+        characters & characterRelations (bumping updatedAt and characterMapUpdatedAt), and uploads back.
         """
         with self._lock:
             try:

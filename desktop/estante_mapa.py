@@ -128,7 +128,7 @@ def run_gtk4(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
                     self.initial_file = None
                     if path.is_file():
                         try:
-                            raw = path.read_text(encoding="utf-8")
+                            raw = path.read_text(encoding="utf-8-sig")
                             self._call_js("window.onNativeJsonLoaded", raw, path.name)
                         except Exception as exc:
                             self._call_js("window.onNativeToast", f"Erro ao abrir arquivo: {exc}", True)
@@ -137,10 +137,22 @@ def run_gtk4(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
             if getattr(self, "_destroyed", False):
                 return
             try:
-                serialized = ", ".join(json.dumps(arg, ensure_ascii=False) for arg in args)
+                serialized = ", ".join(json.dumps(arg, ensure_ascii=True) for arg in args)
                 self.webview.evaluate_javascript(f"{fn_name}({serialized});", -1, None, None, None, None, None)
             except Exception:
                 pass
+
+        def _read_gfile_text(self, gfile) -> tuple[str, str, Path | None]:
+            local_path = gfile.get_path()
+            if local_path:
+                path = Path(local_path)
+                return path.read_text(encoding="utf-8-sig"), path.name, path
+            ok, contents, _etag = gfile.load_contents(None)
+            if not ok:
+                raise OSError("Não foi possível ler o arquivo selecionado.")
+            raw = bytes(contents).decode("utf-8-sig")
+            name = gfile.get_basename() or "mapa.json"
+            return raw, name, None
 
         def _call_js_threadsafe(self, fn_name: str, *args):
             GLib.idle_add(lambda: (self._call_js(fn_name, *args), False)[1])
@@ -206,6 +218,9 @@ def run_gtk4(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
             json_filter = Gtk.FileFilter()
             json_filter.set_name("JSON (*.json)")
             json_filter.add_pattern("*.json")
+            json_filter.add_pattern("*.JSON")
+            json_filter.add_mime_type("application/json")
+            json_filter.add_mime_type("text/json")
             filters = Gio.ListStore.new(Gtk.FileFilter)
             filters.append(json_filter)
             dialog.set_filters(filters)
@@ -215,7 +230,7 @@ def run_gtk4(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
                     gfile = dlg.open_finish(res)
                     if gfile is None:
                         return
-                    raw = Path(gfile.get_path()).read_text(encoding="utf-8")
+                    raw, _name, _path = self._read_gfile_text(gfile)
                     ok, msg = drive.save_client_secret_content(raw)
                     self._call_js(
                         "window.onNativeDriveResponse",
@@ -231,10 +246,13 @@ def run_gtk4(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
 
         def _open_json_dialog(self):
             dialog = Gtk.FileDialog()
-            dialog.set_title("Importar mapa de personagens (JSON)")
+            dialog.set_title("Importar mapa ou backup do Estante (JSON)")
             json_filter = Gtk.FileFilter()
-            json_filter.set_name("Mapas JSON (*.json)")
+            json_filter.set_name("Mapas e Backups JSON (*.json)")
             json_filter.add_pattern("*.json")
+            json_filter.add_pattern("*.JSON")
+            json_filter.add_mime_type("application/json")
+            json_filter.add_mime_type("text/json")
             all_filter = Gtk.FileFilter()
             all_filter.set_name("Todos os arquivos")
             all_filter.add_pattern("*")
@@ -249,10 +267,10 @@ def run_gtk4(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
                     gfile = dlg.open_finish(res)
                     if gfile is None:
                         return
-                    path = Path(gfile.get_path())
-                    raw = path.read_text(encoding="utf-8")
-                    self.current_file_path = path
-                    self._call_js("window.onNativeJsonLoaded", raw, path.name)
+                    raw, name, path = self._read_gfile_text(gfile)
+                    if path is not None:
+                        self.current_file_path = path
+                    self._call_js("window.onNativeJsonLoaded", raw, name)
                 except GLib.Error:
                     pass
                 except Exception as exc:
@@ -349,14 +367,14 @@ def run_pywebview(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
                 result = win.create_file_dialog(
                     open_dialog_const,
                     allow_multiple=False,
-                    file_types=("Mapas JSON (*.json)", "Todos os arquivos (*.*)"),
+                    file_types=("Mapas e Backups JSON (*.json)", "Todos os arquivos (*.*)"),
                 )
                 path = _first_path(result)
                 if not path:
                     return None
-                return {"name": path.name, "content": path.read_text(encoding="utf-8")}
-            except Exception:
-                return None
+                return {"name": path.name, "content": path.read_text(encoding="utf-8-sig")}
+            except Exception as exc:
+                return {"error": f"Erro ao abrir JSON: {exc}"}
 
         def save_json(self, content: str, book_title: str):
             win = window_ref["win"]
@@ -414,7 +432,7 @@ def run_pywebview(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
                 path = _first_path(result)
                 if not path:
                     return {"ok": False, "cancelled": True, "status": drive.get_status()}
-                raw = path.read_text(encoding="utf-8")
+                raw = path.read_text(encoding="utf-8-sig")
                 ok, msg = drive.save_client_secret_content(raw)
                 return {"ok": ok, "message": msg, "status": drive.get_status()}
             except Exception as exc:
@@ -446,15 +464,15 @@ def run_pywebview(initial_file: Path | None, drive: EstanteDriveSync) -> bool:
 
         def on_loaded():
             try:
-                st = json.dumps(drive.get_status(), ensure_ascii=False)
+                st = json.dumps(drive.get_status(), ensure_ascii=True)
                 win.evaluate_js(f'window.onNativeDriveResponse("status", {st});')
             except Exception:
                 pass
             if initial_file and initial_file.is_file():
                 try:
-                    raw = initial_file.read_text(encoding="utf-8")
+                    raw = initial_file.read_text(encoding="utf-8-sig")
                     win.evaluate_js(
-                        f"window.onNativeJsonLoaded({json.dumps(raw, ensure_ascii=False)}, {json.dumps(initial_file.name)});"
+                        f"window.onNativeJsonLoaded({json.dumps(raw, ensure_ascii=True)}, {json.dumps(initial_file.name, ensure_ascii=True)});"
                     )
                 except Exception:
                     pass
@@ -475,7 +493,7 @@ def run_local_web_fallback(initial_file: Path | None, drive: EstanteDriveSync):
     if initial_file and initial_file.is_file():
         initial_payload = {
             "name": initial_file.name,
-            "content": initial_file.read_text(encoding="utf-8"),
+            "content": initial_file.read_text(encoding="utf-8-sig"),
         }
 
     class ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):

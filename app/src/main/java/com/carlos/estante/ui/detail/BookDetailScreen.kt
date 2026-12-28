@@ -111,7 +111,7 @@ fun BookDetailScreen(
                 runCatching {
                     val md = viewModel.exportNotesMarkdown()
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                             out.write(md.toByteArray(Charsets.UTF_8))
                         } ?: error("Não foi possível gravar o arquivo Markdown")
                     }

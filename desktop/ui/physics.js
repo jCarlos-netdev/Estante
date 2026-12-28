@@ -5,14 +5,15 @@
   const {
     MIN_SEP_X,
     MIN_SEP_Y,
-    IDEAL_EDGE_LENGTH,
+    LAYER_STEP_Y,
+    GRID_STEP_Y,
     state,
     roleInfo,
     safeCoord,
     showToast,
   } = Studio;
 
-  // Physics (exact port of CharacterGraphPhysics.kt)
+  // Physics (exact port of Android v1.3.0 CharacterGraphPhysics.kt)
   function resolveCollisionsInPlace(px, py, pinnedIndex, passes) {
     const n = px.length;
     if (n < 2) return;
@@ -83,6 +84,20 @@
     }
   }
 
+  function chunkArray(arr, size) {
+    const out = [];
+    for (let i = 0; i < arr.length; i += size) {
+      out.push(arr.slice(i, i + size));
+    }
+    return out;
+  }
+
+  /**
+   * Hierarchical BFS layout matching Android v1.3.0 CharacterGraphPhysics.computeForceDirectedLayout:
+   * 1. Connected components layered top-to-bottom via BFS starting from protagonist/hub.
+   * 2. Wide rows (>=4 nodes) gently fan-staggered so relation pills never overlap.
+   * 3. Isolated characters arranged in a clean 2- or 3-column grid below.
+   */
   function autoLayoutForceDirected() {
     const n = state.characters.length;
     if (n === 0) return;
@@ -99,105 +114,142 @@
       const oa = roleInfo(a.role).order;
       const ob = roleInfo(b.role).order;
       if (oa !== ob) return oa - ob;
+      const ga = (a.customGroup || "").toLowerCase();
+      const gb = (b.customGroup || "").toLowerCase();
+      if (ga !== gb) return ga.localeCompare(gb);
       return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
     });
 
     const idxById = new Map(ordered.map((c, i) => [c.id, i]));
-    const px = new Float64Array(n);
-    const py = new Float64Array(n);
-
-    for (let i = 0; i < n; i++) {
-      if (i === 0 && n >= 4 && ordered[0].role === "PROTAGONIST") {
-        px[i] = 0;
-        py[i] = 0;
-      } else {
-        const ring = Math.floor(i / 6) + 1;
-        const angle = (2 * Math.PI * i) / Math.max(1, Math.min(n, 7)) - Math.PI / 2 + ring * 0.45;
-        const radius = ring * 165;
-        px[i] = radius * Math.cos(angle);
-        py[i] = radius * Math.sin(angle);
-      }
-    }
-
-    const edges = [];
+    const adj = Array.from({ length: n }, () => []);
     for (const r of state.relations) {
       const u = idxById.get(r.fromId);
       const v = idxById.get(r.toId);
-      if (u !== undefined && v !== undefined && u !== v) edges.push([u, v]);
-    }
-
-    const fx = new Float64Array(n);
-    const fy = new Float64Array(n);
-    const iterations = 140;
-    const kRepel = 68 * 68;
-
-    for (let iter = 0; iter < iterations; iter++) {
-      fx.fill(0);
-      fy.fill(0);
-
-      for (let i = 0; i < n; i++) {
-        for (let j = i + 1; j < n; j++) {
-          let dx = px[j] - px[i];
-          let dy = py[j] - py[i];
-          if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) {
-            dx = ((i - j) % 3 + 1) * 1.5;
-            dy = ((j % 2) * 2 - 1) * 1.5;
-          }
-          const dist = Math.max(1, Math.hypot(dx, dy));
-          const ux = dx / dist;
-          const uy = dy / dist;
-          const repelMag = Math.min(280, kRepel / dist);
-          let rfx = ux * repelMag;
-          let rfy = uy * repelMag;
-
-          const overlapX = MIN_SEP_X - Math.abs(dx);
-          const overlapY = MIN_SEP_Y - Math.abs(dy);
-          if (overlapX > 0 && overlapY > 0) {
-            if (overlapX < overlapY) {
-              rfx += (dx >= 0 ? 1 : -1) * overlapX * 1.8;
-            } else {
-              rfy += (dy >= 0 ? 1 : -1) * overlapY * 1.8;
-            }
-          }
-          fx[i] -= rfx;
-          fy[i] -= rfy;
-          fx[j] += rfx;
-          fy[j] += rfy;
-        }
-      }
-
-      for (const [u, v] of edges) {
-        const dx = px[v] - px[u];
-        const dy = py[v] - py[u];
-        const dist = Math.max(1, Math.hypot(dx, dy));
-        const springForce = (dist - IDEAL_EDGE_LENGTH) * 0.65;
-        const sfx = (dx / dist) * springForce;
-        const sfy = (dy / dist) * springForce;
-        fx[u] += sfx;
-        fy[u] += sfy;
-        fx[v] -= sfx;
-        fy[v] -= sfy;
-      }
-
-      for (let i = 0; i < n; i++) {
-        fx[i] -= px[i] * 0.18;
-        fy[i] -= py[i] * 0.14;
-      }
-
-      const progress = iter / iterations;
-      const maxStep = (1 - progress * 0.85) * 32;
-      for (let i = 0; i < n; i++) {
-        const mag = Math.hypot(fx[i], fy[i]);
-        if (mag > 0.001) {
-          const step = Math.min(mag * 0.14, maxStep);
-          px[i] += (fx[i] / mag) * step;
-          py[i] += (fy[i] / mag) * step;
-        }
+      if (u !== undefined && v !== undefined && u !== v) {
+        if (!adj[u].includes(v)) adj[u].push(v);
+        if (!adj[v].includes(u)) adj[v].push(u);
       }
     }
 
-    resolveCollisionsInPlace(px, py, -1, 24);
+    const visited = new Array(n).fill(false);
+    const connectedComponents = [];
+    const isolatedNodes = [];
 
+    for (let i = 0; i < n; i++) {
+      if (visited[i]) continue;
+      if (adj[i].length === 0) {
+        visited[i] = true;
+        isolatedNodes.push(i);
+        continue;
+      }
+      const comp = [];
+      const queue = [i];
+      visited[i] = true;
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        comp.push(curr);
+        for (const nxt of adj[curr]) {
+          if (!visited[nxt]) {
+            visited[nxt] = true;
+            queue.push(nxt);
+          }
+        }
+      }
+      connectedComponents.push(comp);
+    }
+
+    connectedComponents.sort((a, b) => b.length - a.length);
+
+    const px = new Float64Array(n);
+    const py = new Float64Array(n);
+    let cursorY = 0;
+
+    // 1. Place each connected component as a clean top-to-bottom BFS tree
+    for (const comp of connectedComponents) {
+      let root = comp[0];
+      for (const candidate of comp) {
+        const candProt = ordered[candidate].role === "PROTAGONIST" ? 0 : 1;
+        const rootProt = ordered[root].role === "PROTAGONIST" ? 0 : 1;
+        if (candProt !== rootProt) {
+          if (candProt < rootProt) root = candidate;
+        } else if (adj[candidate].length !== adj[root].length) {
+          if (adj[candidate].length > adj[root].length) root = candidate;
+        } else if (roleInfo(ordered[candidate].role).order < roleInfo(ordered[root].role).order) {
+          root = candidate;
+        }
+      }
+
+      const layerOf = new Map();
+      const parentOf = new Map();
+      const layers = [];
+      const q = [root];
+      layerOf.set(root, 0);
+
+      while (q.length > 0) {
+        const curr = q.shift();
+        const lvl = layerOf.get(curr);
+        while (layers.length <= lvl) layers.push([]);
+        layers[lvl].push(curr);
+
+        const neighbors = [...adj[curr]].sort((a, b) => {
+          if (adj[b].length !== adj[a].length) return adj[b].length - adj[a].length;
+          return roleInfo(ordered[a].role).order - roleInfo(ordered[b].role).order;
+        });
+        for (const nxt of neighbors) {
+          if (!layerOf.has(nxt)) {
+            layerOf.set(nxt, lvl + 1);
+            parentOf.set(nxt, curr);
+            q.push(nxt);
+          }
+        }
+      }
+
+      const maxPerRow = 5;
+      for (let lvlIdx = 0; lvlIdx < layers.length; lvlIdx++) {
+        const nodesInLayer = layers[lvlIdx];
+        const sortedLayer = lvlIdx === 0
+          ? nodesInLayer
+          : [...nodesInLayer].sort((a, b) => {
+              const pa = parentOf.has(a) ? px[parentOf.get(a)] : 0;
+              const pb = parentOf.has(b) ? px[parentOf.get(b)] : 0;
+              return pa - pb;
+            });
+
+        const rows = chunkArray(sortedLayer, maxPerRow);
+        for (const row of rows) {
+          const rowW = (row.length - 1) * MIN_SEP_X;
+          const startX = -rowW / 2;
+          const midIdx = (row.length - 1) / 2;
+          row.forEach((nodeIdx, colIdx) => {
+            px[nodeIdx] = startX + colIdx * MIN_SEP_X;
+            const staggerY = row.length >= 4 ? Math.abs(colIdx - midIdx) * 22 : 0;
+            py[nodeIdx] = cursorY + staggerY;
+          });
+          cursorY += LAYER_STEP_Y + (row.length >= 4 ? 32 : 0);
+        }
+      }
+      cursorY += 24;
+    }
+
+    // 2. Place standalone (unconnected) characters in a clean grid below
+    if (isolatedNodes.length > 0) {
+      if (connectedComponents.length > 0) {
+        cursorY += 12;
+      }
+      const cols = isolatedNodes.length <= 9 ? 2 : 3;
+      const rows = chunkArray(isolatedNodes, cols);
+      for (const row of rows) {
+        const rowW = (row.length - 1) * MIN_SEP_X;
+        const startX = -rowW / 2;
+        row.forEach((nodeIdx, colIdx) => {
+          px[nodeIdx] = startX + colIdx * MIN_SEP_X;
+          py[nodeIdx] = cursorY;
+        });
+        cursorY += GRID_STEP_Y;
+      }
+    }
+
+    // 3. Re-center graph bounding box around (0, 0)
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (let i = 0; i < n; i++) {
       if (px[i] < minX) minX = px[i];
@@ -218,7 +270,7 @@
     Studio.fitViewport();
     Studio.persistLocal();
     Studio.renderAll();
-    showToast("Mapa reorganizado com física de repulsão.");
+    showToast("Mapa reorganizado em layout hierárquico.");
   }
 
   function computeSpawnPosition() {

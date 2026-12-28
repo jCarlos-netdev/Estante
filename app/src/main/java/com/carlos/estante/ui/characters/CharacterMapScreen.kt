@@ -158,7 +158,7 @@ fun CharacterMapScreen(
                 runCatching {
                     val rawJson = viewModel.exportToJson()
                     withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
                             stream.write(rawJson.toByteArray(Charsets.UTF_8))
                         } ?: error("Não foi possível gravar o arquivo")
                     }

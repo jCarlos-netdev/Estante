@@ -31,13 +31,15 @@
     "#EC4899", "#F97316", "#3B82F6", "#E11D48",
   ];
 
-  // Exact physics constants matching CharacterGraphPhysics.kt (world dp units)
-  const MIN_SEP_X = 158;
-  const MIN_SEP_Y = 80;
-  const IDEAL_EDGE_LENGTH = 158;
-  const NODE_W = 136;
-  const NODE_H = 50;
+  // Exact physics constants matching Android v1.3.0 CharacterGraphPhysics.kt (world dp units)
+  const MIN_SEP_X = 200;
+  const MIN_SEP_Y = 86;
+  const LAYER_STEP_Y = 176;
+  const GRID_STEP_Y = 96;
+  const NODE_W = 160;
+  const NODE_H = 56;
   const STORAGE_KEY = "estante_desktop_map_v1";
+  const APPEARANCE_STORAGE_KEY = "estante_desktop_appearance_v1";
 
   const state = {
     bookTitle: "Novo Mapa",
@@ -62,6 +64,9 @@
     driveSyncing: false,
     driveBooks: [],
     activeDriveBookKey: null,
+    localBackupBooks: [],
+    activeLocalBookKey: null,
+    localBackupFileName: null,
     suppressAutoSync: false,
     hasExplicitLocalFile: false,
   };
@@ -98,7 +103,7 @@
     edRelLabel: document.getElementById("edRelLabel"),
     edRelDirected: document.getElementById("edRelDirected"),
     relTypeChips: document.getElementById("relTypeChips"),
-    relArrowPreview: document.getElementById("relArrowPreview"),
+    btnSwapRelDir: document.getElementById("btnSwapRelDir"),
     toastEl: document.getElementById("toast"),
     browserFileInput: document.getElementById("browserFileInput"),
     browserSecretInput: document.getElementById("browserSecretInput"),
@@ -107,6 +112,15 @@
     btnDrive: document.getElementById("btnDrive"),
     driveBtnLabel: document.getElementById("driveBtnLabel"),
     driveBookSelect: document.getElementById("driveBookSelect"),
+    bookPickerWrap: document.getElementById("bookPickerWrap"),
+    bookPickerBtn: document.getElementById("bookPickerBtn"),
+    bookPickerBadge: document.getElementById("bookPickerBadge"),
+    bookPickerLabel: document.getElementById("bookPickerLabel"),
+    bookPickerCount: document.getElementById("bookPickerCount"),
+    bookPickerMenu: document.getElementById("bookPickerMenu"),
+    bookPickerSearchWrap: document.getElementById("bookPickerSearchWrap"),
+    bookPickerSearch: document.getElementById("bookPickerSearch"),
+    bookPickerList: document.getElementById("bookPickerList"),
     driveModalBackdrop: document.getElementById("driveModalBackdrop"),
     driveDisconnectedView: document.getElementById("driveDisconnectedView"),
     driveConnectedView: document.getElementById("driveConnectedView"),
@@ -199,10 +213,12 @@
     CUSTOM_PALETTE,
     MIN_SEP_X,
     MIN_SEP_Y,
-    IDEAL_EDGE_LENGTH,
+    LAYER_STEP_Y,
+    GRID_STEP_Y,
     NODE_W,
     NODE_H,
     STORAGE_KEY,
+    APPEARANCE_STORAGE_KEY,
     state,
     els,
     roleInfo,

@@ -6,6 +6,7 @@
     DEFAULT_ROLES,
     RELATION_TYPES,
     STORAGE_KEY,
+    APPEARANCE_STORAGE_KEY,
     state,
     els,
     relTypeInfo,
@@ -50,6 +51,7 @@
     edRelTo,
     edRelLabel,
     edRelDirected,
+    btnSwapRelDir,
     browserFileInput,
     btnUndo,
     btnRedo,
@@ -228,27 +230,109 @@
     return JSON.stringify(buildAndroidExchangePayload(), null, 2);
   }
 
-  function importAndroidJson(rawText, sourceName, isInitialCliFile = false) {
+  function extractFirstJsonValue(text) {
+    const startIdx = text.search(/[\{\[]/);
+    if (startIdx < 0) return null;
+    const openCh = text[startIdx];
+    const closeCh = openCh === "{" ? "}" : "]";
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = startIdx; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === "\"") {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === "\"") {
+        inString = true;
+      } else if (ch === openCh) {
+        depth++;
+      } else if (ch === closeCh) {
+        depth--;
+        if (depth === 0) {
+          return text.slice(startIdx, i + 1);
+        }
+      }
+    }
+    return null;
+  }
+
+  function parseJsonLenient(rawText) {
+    if (typeof rawText !== "string") {
+      return { error: new Error("Conteúdo vazio.") };
+    }
+    const cleaned = rawText.replace(/^\uFEFF/, "").replace(/\u0000/g, "").trim();
+    if (!cleaned) {
+      return { error: new Error("Arquivo vazio.") };
+    }
     let parsed;
+    let recoveredTrailing = false;
     try {
-      parsed = JSON.parse(rawText);
-    } catch (e) {
-      showToast("Arquivo JSON inválido.", true);
-      return;
+      parsed = JSON.parse(cleaned);
+    } catch (firstErr) {
+      const candidate = extractFirstJsonValue(cleaned);
+      if (!candidate) {
+        return { error: firstErr };
+      }
+      try {
+        parsed = JSON.parse(candidate);
+        recoveredTrailing = true;
+      } catch (_) {
+        return { error: firstErr };
+      }
     }
-    if (!parsed || !Array.isArray(parsed.characters)) {
-      showToast("Formato não reconhecido (esperado mapa JSON do Estante).", true);
-      return;
+    if (typeof parsed === "string") {
+      const inner = parsed.replace(/^\uFEFF/, "").trim();
+      if (inner.startsWith("{") || inner.startsWith("[")) {
+        try {
+          parsed = JSON.parse(inner);
+        } catch (_) {}
+      }
     }
-    // Disconnect from any active Drive book so importing a local file never overwrites a Drive book
+    return { parsed, recoveredTrailing };
+  }
+
+  function computeBackupBookKey(b, fallbackIdx = 0) {
+    const isbn = String(b && b.isbn ? b.isbn : "").replace(/[^0-9A-Za-z]/g, "").toLowerCase();
+    if (isbn) return `isbn:${isbn}`;
+    const title = String(b && b.title ? b.title : "").trim().toLowerCase();
+    const authors = String(b && b.authors ? b.authors : "").trim().toLowerCase();
+    if (title || authors) return `ta:${title}|${authors}`;
+    return `idx:${fallbackIdx}`;
+  }
+
+  function normalizeColorHex(raw) {
+    if (!raw) return null;
+    const s = String(raw).trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
+    if (/^#[0-9a-fA-F]{8}$/.test(s)) return `#${s.slice(3)}`;
+    return null;
+  }
+
+  function loadCharacterMapPayload(payload, opts = {}) {
+    const sourceName = opts.sourceName || "";
     clearDriveSyncTimer();
-    if (!state.suppressAutoSync) {
+    if (opts.preserveDriveKey) {
+      state.activeDriveBookKey = opts.preserveDriveKey;
+    } else if (!state.suppressAutoSync) {
       state.activeDriveBookKey = null;
     }
-    if (isInitialCliFile) state.hasExplicitLocalFile = true;
+    if (!opts.preserveLocalBackup) {
+      state.localBackupBooks = [];
+      state.activeLocalBookKey = null;
+      state.localBackupFileName = null;
+    }
 
     const now = Date.now();
-    state.bookTitle = parsed.bookTitle || (sourceName ? sourceName.replace(/\.json$/i, "") : "Mapa Importado");
+    const fallbackTitle = sourceName ? sourceName.replace(/\.json$/i, "") : "Mapa Importado";
+    state.bookTitle = String(payload.bookTitle || payload.title || fallbackTitle).trim() || "Mapa Importado";
     bookTitleInput.value = state.bookTitle;
     state.characters = [];
     state.relations = [];
@@ -258,44 +342,58 @@
     state.connectFromId = null;
 
     const idByNormName = new Map();
-    for (const c of parsed.characters) {
-      if (!c || !c.name) continue;
-      const cleanName = String(c.name).trim();
+    const idBySourceId = new Map();
+    const rawChars = Array.isArray(payload.characters) ? payload.characters : [];
+    for (const c of rawChars) {
+      if (!c || typeof c !== "object") continue;
+      const cleanName = String(c.name || c.characterName || c.label || "").trim();
       if (!cleanName) continue;
       const norm = cleanName.toLowerCase();
       if (idByNormName.has(norm)) continue;
       const id = state.nextId++;
-      const rawColor = c.customColorHex ? String(c.customColorHex).trim() : null;
+      const roleKey = String(c.role || "SUPPORTING").trim().toUpperCase();
       const ch = {
         id,
         name: cleanName,
         alias: c.alias ? String(c.alias).trim() : "",
         description: c.description ? String(c.description) : "",
-        role: DEFAULT_ROLES.some((r) => r.key === c.role) ? c.role : "SUPPORTING",
+        role: DEFAULT_ROLES.some((r) => r.key === roleKey) ? roleKey : "SUPPORTING",
         customGroup: c.customGroup ? String(c.customGroup).trim() : null,
-        customColorHex: rawColor && /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : null,
-        posX: safeCoord(c.posX),
-        posY: safeCoord(c.posY),
-        createdAt: c.createdAt || now,
-        updatedAt: c.updatedAt || now,
+        customColorHex: normalizeColorHex(c.customColorHex),
+        posX: safeCoord(Number(c.posX)),
+        posY: safeCoord(Number(c.posY)),
+        createdAt: Number(c.createdAt) || now,
+        updatedAt: Number(c.updatedAt) || now,
       };
       state.characters.push(ch);
       idByNormName.set(norm, id);
+      if (c.id !== undefined && c.id !== null) {
+        idBySourceId.set(String(c.id), id);
+      }
     }
 
-    const rels = Array.isArray(parsed.relations) ? parsed.relations : [];
-    for (const r of rels) {
-      const fromId = idByNormName.get(String(r.fromName || "").trim().toLowerCase());
-      const toId = idByNormName.get(String(r.toName || "").trim().toLowerCase());
+    const rawRels = Array.isArray(payload.relations)
+      ? payload.relations
+      : (Array.isArray(payload.characterRelations) ? payload.characterRelations : []);
+    for (const r of rawRels) {
+      if (!r || typeof r !== "object") continue;
+      const fromNameKey = String(r.fromName || r.from || r.source || "").trim().toLowerCase();
+      const toNameKey = String(r.toName || r.to || r.target || "").trim().toLowerCase();
+      const fromId = idByNormName.get(fromNameKey)
+        || idBySourceId.get(String(r.fromCharacterId ?? r.fromId ?? ""));
+      const toId = idByNormName.get(toNameKey)
+        || idBySourceId.get(String(r.toCharacterId ?? r.toId ?? ""));
       if (!fromId || !toId || fromId === toId) continue;
+      const relKey = String(r.relationType || "NEUTRAL").trim().toUpperCase();
+      const safeRelType = RELATION_TYPES.some((t) => t.key === relKey) ? relKey : "NEUTRAL";
       state.relations.push({
         id: state.nextId++,
         fromId,
         toId,
-        label: String(r.label || relTypeInfo(r.relationType).label).trim(),
-        relationType: RELATION_TYPES.some((t) => t.key === r.relationType) ? r.relationType : "NEUTRAL",
+        label: String(r.label || relTypeInfo(safeRelType).label).trim(),
+        relationType: safeRelType,
         isDirected: Boolean(r.isDirected),
-        createdAt: r.createdAt || now,
+        createdAt: Number(r.createdAt) || now,
       });
     }
 
@@ -303,7 +401,131 @@
     renderDriveUi();
     fitViewport();
     renderAll();
-    showToast(`Importado: ${state.characters.length} personagens e ${state.relations.length} relações.`);
+    if (!opts.silent) {
+      showToast(`Importado: ${state.characters.length} personagens e ${state.relations.length} relações.`);
+    }
+  }
+
+  function resolveSingleMapCandidate(parsed) {
+    if (Array.isArray(parsed)) {
+      const looksLikeChars = parsed.length === 0 || parsed.every(
+        (item) => item && typeof item === "object" && ("name" in item || "characterName" in item)
+      );
+      if (looksLikeChars) {
+        return { bookTitle: "", characters: parsed, relations: [] };
+      }
+      return null;
+    }
+    if (!parsed || typeof parsed !== "object") return null;
+
+    const candidates = [parsed, parsed.map, parsed.characterMap, parsed.data];
+    for (const obj of candidates) {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) continue;
+      if (Array.isArray(obj.characters)) return obj;
+      if (typeof obj.bookTitle === "string" && !Array.isArray(obj.books)) {
+        return {
+          bookTitle: obj.bookTitle,
+          characters: [],
+          relations: Array.isArray(obj.relations) ? obj.relations : [],
+        };
+      }
+    }
+    return null;
+  }
+
+  function importAndroidJson(rawText, sourceName, isInitialCliFile = false) {
+    const result = parseJsonLenient(rawText);
+    if (result.error) {
+      showToast("Arquivo JSON inválido ou corrompido.", true);
+      return;
+    }
+    const parsed = result.parsed;
+
+    // Detect Google OAuth credential accidentally selected in "Importar"
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      && (parsed.installed || parsed.web) && !parsed.characters && !parsed.books) {
+      showToast("Este arquivo é uma credencial Google OAuth. Use Google Drive → Escolher JSON.", true);
+      return;
+    }
+
+    // Support full EstanteBackup JSON (estante-backup-YYYY-MM-DD.json)
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Array.isArray(parsed.books)) {
+      const deletedMap = (parsed.deletedBooks && typeof parsed.deletedBooks === "object") ? parsed.deletedBooks : {};
+      const liveBooks = [];
+      parsed.books.forEach((b, idx) => {
+        if (!b || typeof b !== "object") return;
+        const key = computeBackupBookKey(b, idx);
+        const updatedAt = Number(b.updatedAt) || 0;
+        const deletedAt = Number(deletedMap[key]) || 0;
+        if (deletedAt > 0 && deletedAt >= updatedAt) return;
+        const chars = Array.isArray(b.characters) ? b.characters : [];
+        const rels = Array.isArray(b.characterRelations)
+          ? b.characterRelations
+          : (Array.isArray(b.relations) ? b.relations : []);
+        liveBooks.push({
+          key: `${key}#${idx}`,
+          title: String(b.title || b.bookTitle || "Livro sem título").trim() || "Livro sem título",
+          seriesName: b.seriesName ? String(b.seriesName).trim() : null,
+          seriesOrder: typeof b.seriesOrder === "number" ? b.seriesOrder : null,
+          updatedAt: Number(b.characterMapUpdatedAt || b.updatedAt || 0),
+          characters: chars,
+          relations: rels,
+        });
+      });
+
+      if (liveBooks.length === 0) {
+        showToast("Backup do Estante não contém livros ativos.", true);
+        return;
+      }
+
+      liveBooks.sort((a, b) => {
+        const ca = a.characters.length;
+        const cb = b.characters.length;
+        if ((ca > 0) !== (cb > 0)) return cb - ca;
+        if (cb !== ca) return cb - ca;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+
+      if (isInitialCliFile) state.hasExplicitLocalFile = true;
+      state.localBackupBooks = liveBooks;
+      state.localBackupFileName = sourceName || "estante-backup.json";
+      const chosen = liveBooks[0];
+      state.activeLocalBookKey = chosen.key;
+
+      loadCharacterMapPayload(
+        {
+          bookTitle: chosen.title,
+          characters: chosen.characters,
+          relations: chosen.relations,
+        },
+        {
+          sourceName: chosen.title,
+          preserveLocalBackup: true,
+          silent: true,
+        }
+      );
+
+      const withMaps = liveBooks.filter((b) => b.characters.length > 0).length;
+      if (withMaps > 0) {
+        showToast(`Backup importado (${liveBooks.length} livros, ${withMaps} com mapa). Exibindo "${chosen.title}".`);
+      } else {
+        showToast(`Backup importado (${liveBooks.length} livros). Nenhum livro tem personagens cadastrados ainda.`);
+      }
+      return;
+    }
+
+    // Support single CharacterMapExchange, single BackupBook, wrapped map, or raw character array
+    const singleMap = resolveSingleMapCandidate(parsed);
+    if (!singleMap) {
+      const foundKeys = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? Object.keys(parsed).slice(0, 4).join(", ")
+        : typeof parsed;
+      showToast(`Formato não reconhecido (esperado mapa ou backup JSON do Estante; encontrado: ${foundKeys || "vazio"}).`, true);
+      return;
+    }
+
+    if (isInitialCliFile) state.hasExplicitLocalFile = true;
+    loadCharacterMapPayload(singleMap, { sourceName });
   }
 
   // Expose cross-module hooks on Studio
@@ -312,6 +534,7 @@
     persistLocal,
     buildAndroidExchangePayload,
     exportAndroidJson,
+    loadCharacterMapPayload,
     importAndroidJson,
   });
 
@@ -433,11 +656,59 @@
     renderCanvas();
   });
 
+  const VALID_PALETTES = ["terracotta", "emerald", "amethyst", "eink"];
+
+  function applyAppearance(theme, palette, save = true) {
+    const html = document.documentElement;
+    const safeTheme = theme === "light" ? "light" : "dark";
+    const safePalette = VALID_PALETTES.includes(palette) ? palette : "terracotta";
+    html.dataset.theme = safeTheme;
+    html.dataset.palette = safePalette;
+    if (document.querySelectorAll) {
+      document.querySelectorAll(".palette-dot").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.palettePick === safePalette);
+      });
+    }
+    if (save) {
+      try {
+        localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({
+          theme: safeTheme,
+          palette: safePalette,
+        }));
+      } catch (_) {}
+    }
+  }
+
+  function restoreAppearance() {
+    try {
+      const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
+      if (!raw) {
+        applyAppearance("dark", "terracotta", false);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      applyAppearance(parsed.theme, parsed.palette, false);
+    } catch (_) {
+      applyAppearance("dark", "terracotta", false);
+    }
+  }
+
   document.getElementById("btnTheme").addEventListener("click", () => {
     const html = document.documentElement;
-    html.dataset.theme = html.dataset.theme === "dark" ? "light" : "dark";
+    const nextTheme = html.dataset.theme === "dark" ? "light" : "dark";
+    applyAppearance(nextTheme, html.dataset.palette || "terracotta", true);
     renderCanvas();
   });
+
+  if (document.querySelectorAll) {
+    document.querySelectorAll(".palette-dot").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const html = document.documentElement;
+        applyAppearance(html.dataset.theme || "dark", btn.dataset.palettePick, true);
+        renderCanvas();
+      });
+    });
+  }
 
   document.getElementById("tabChars").addEventListener("click", () => {
     state.sidebarTab = "chars";
@@ -456,6 +727,9 @@
     if (state.characters.length > 0 && !confirm("Limpar o mapa atual para começar um novo?")) return;
     clearDriveSyncTimer();
     state.activeDriveBookKey = null;
+    state.localBackupBooks = [];
+    state.activeLocalBookKey = null;
+    state.localBackupFileName = null;
     state.bookTitle = "Novo Mapa";
     bookTitleInput.value = state.bookTitle;
     state.characters = [];
@@ -477,7 +751,11 @@
       postGtk({ action: "open_json" });
     } else if (hasPyWebViewBridge()) {
       const res = await window.pywebview.api.open_json();
-      if (res && res.content) importAndroidJson(res.content, res.name);
+      if (res && res.error) {
+        showToast(res.error, true);
+      } else if (res && res.content) {
+        importAndroidJson(res.content, res.name);
+      }
     } else {
       browserFileInput.value = "";
       browserFileInput.click();
@@ -645,6 +923,18 @@
     persistLocal();
     renderAll();
   });
+
+  if (btnSwapRelDir) {
+    btnSwapRelDir.addEventListener("click", () => {
+      const rel = state.relations.find((r) => r.id === state.selectedRelId);
+      if (!rel) return;
+      const oldFrom = rel.fromId;
+      rel.fromId = rel.toId;
+      rel.toId = oldFrom;
+      persistLocal();
+      renderAll();
+    });
+  }
 
   edRelLabel.addEventListener("input", () => {
     const rel = state.relations.find((r) => r.id === state.selectedRelId);
@@ -815,6 +1105,7 @@
   bindDriveEvents();
 
   // Boot
+  restoreAppearance();
   restoreLocal();
   pushUndoSnapshot();
   window.addEventListener("pywebviewready", () => {
