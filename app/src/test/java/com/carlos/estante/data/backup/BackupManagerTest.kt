@@ -298,4 +298,96 @@ class BackupManagerTest {
         assertEquals("O Cortiço", result.mergedBackup.books.single().title)
         assertFalse(corticoKey in result.mergedBackup.deletedBooks)
     }
+
+    @Test
+    fun `mergeBackups reports no local changes for remote when semantically identical despite different exportedAt`() {
+        val manager = BackupManager()
+        val book = BackupBook(
+            title = "Duna",
+            authors = "Frank Herbert",
+            isbn = "9788576573135",
+            updatedAt = 2000L,
+            characters = listOf(
+                BackupCharacter(name = "Paul", role = CharacterRole.PROTAGONIST, posX = 10f, posY = 20f, updatedAt = 2000L)
+            ),
+            characterMapUpdatedAt = 2000L
+        )
+
+        val remote = EstanteBackup(exportedAt = 2000L, annualReadingGoal = 12, books = listOf(book))
+        val local = EstanteBackup(exportedAt = 9999L, annualReadingGoal = 12, books = listOf(book))
+
+        val result = manager.mergeBackups(local = local, remote = remote, mergedAt = 12345L)
+
+        assertFalse(result.hasRemoteChangesForLocal)
+        assertFalse(result.hasLocalChangesForRemote)
+    }
+
+    @Test
+    fun `mergeBackups applies newer remote desktop character map over older local map`() {
+        val manager = BackupManager()
+        val localBook = BackupBook(
+            title = "Duna",
+            authors = "Frank Herbert",
+            isbn = "9788576573135",
+            updatedAt = 3000L,
+            characters = listOf(
+                BackupCharacter(name = "Paul", role = CharacterRole.PROTAGONIST, posX = 0f, posY = 0f, updatedAt = 1000L)
+            ),
+            characterMapUpdatedAt = 1000L
+        )
+        val remoteBook = localBook.copy(
+            updatedAt = 3000L,
+            characters = listOf(
+                BackupCharacter(name = "Paul", role = CharacterRole.PROTAGONIST, posX = 120f, posY = -40f, updatedAt = 4000L),
+                BackupCharacter(name = "Chani", role = CharacterRole.ROMANCE, posX = 320f, posY = -40f, updatedAt = 4000L)
+            ),
+            characterRelations = listOf(
+                BackupCharacterRelation(fromName = "Paul", toName = "Chani", label = "parceira", relationType = RelationType.ROMANCE)
+            ),
+            characterMapUpdatedAt = 4000L
+        )
+
+        val result = manager.mergeBackups(
+            local = EstanteBackup(books = listOf(localBook)),
+            remote = EstanteBackup(books = listOf(remoteBook))
+        )
+
+        assertTrue(result.hasRemoteChangesForLocal)
+        assertFalse(result.hasLocalChangesForRemote)
+        val mergedBook = result.mergedBackup.books.single()
+        assertEquals(2, mergedBook.characters.size)
+        assertEquals(1, mergedBook.characterRelations.size)
+        assertEquals(4000L, mergedBook.characterMapUpdatedAt)
+    }
+
+    @Test
+    fun `mergeBackups preserves intentional local clearing of all characters when characterMapUpdatedAt is newer`() {
+        val manager = BackupManager()
+        val remoteBook = BackupBook(
+            title = "Duna",
+            authors = "Frank Herbert",
+            isbn = "9788576573135",
+            updatedAt = 1000L,
+            characters = listOf(
+                BackupCharacter(name = "Paul", role = CharacterRole.PROTAGONIST, updatedAt = 1000L)
+            ),
+            characterMapUpdatedAt = 1000L
+        )
+        val localBook = remoteBook.copy(
+            updatedAt = 5000L,
+            characters = emptyList(),
+            characterRelations = emptyList(),
+            characterMapUpdatedAt = 5000L
+        )
+
+        val result = manager.mergeBackups(
+            local = EstanteBackup(books = listOf(localBook)),
+            remote = EstanteBackup(books = listOf(remoteBook))
+        )
+
+        assertFalse(result.hasRemoteChangesForLocal)
+        assertTrue(result.hasLocalChangesForRemote)
+        assertTrue(result.mergedBackup.books.single().characters.isEmpty())
+        assertEquals(5000L, result.mergedBackup.books.single().characterMapUpdatedAt)
+    }
 }

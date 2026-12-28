@@ -15,6 +15,24 @@ data class BookCharacterSummaryCount(
     val characterCount: Int
 )
 
+data class CharacterSyncStamp(
+    val id: Long,
+    val bookId: Long,
+    val updatedAt: Long,
+    val posX: Float,
+    val posY: Float
+)
+
+data class RelationSyncStamp(
+    val id: Long,
+    val bookId: Long,
+    val fromCharacterId: Long,
+    val toCharacterId: Long,
+    val label: String,
+    val relationType: String,
+    val isDirected: Boolean
+)
+
 @Dao
 interface CharacterDao {
     @Query("SELECT * FROM book_characters WHERE bookId = :bookId ORDER BY name COLLATE NOCASE ASC")
@@ -31,6 +49,15 @@ interface CharacterDao {
 
     @Query("SELECT bookId, COUNT(*) AS characterCount FROM book_characters GROUP BY bookId")
     fun observeCharacterCountsByBook(): Flow<List<BookCharacterSummaryCount>>
+
+    @Query("SELECT id, bookId, updatedAt, posX, posY FROM book_characters ORDER BY id ASC")
+    fun observeAllCharacterSyncStamps(): Flow<List<CharacterSyncStamp>>
+
+    @Query("SELECT id, bookId, fromCharacterId, toCharacterId, label, relationType, isDirected FROM character_relations ORDER BY id ASC")
+    fun observeAllRelationSyncStamps(): Flow<List<RelationSyncStamp>>
+
+    @Query("SELECT bookId FROM book_characters WHERE id = :characterId LIMIT 1")
+    suspend fun getBookIdForCharacter(characterId: Long): Long?
 
     @Query("SELECT * FROM book_characters WHERE bookId = :bookId ORDER BY id ASC")
     suspend fun getCharactersForBookOnce(bookId: Long): List<BookCharacterEntity>

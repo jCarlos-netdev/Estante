@@ -12,7 +12,8 @@ data class MergeResult(
     val addedFromRemoteCount: Int,
     val updatedFromRemoteCount: Int,
     val deletedFromRemoteCount: Int = 0,
-    val totalBooks: Int
+    val totalBooks: Int,
+    val hasLocalChangesForRemote: Boolean = true
 ) {
     val hasRemoteChangesForLocal: Boolean
         get() = addedFromRemoteCount > 0 || updatedFromRemoteCount > 0 || deletedFromRemoteCount > 0
@@ -154,12 +155,28 @@ class BackupManager {
             deletedBooks = mergedDeleted
         )
 
+        val remoteNormalizedByKey = remote.books.associate { remoteBook ->
+            bookKey(remoteBook) to remoteBook.copy(
+                history = remoteBook.history.sortedByDescending { it.recordedAt }
+            )
+        }
+        val mergedNormalizedByKey = mergedBackup.books.associate { mergedBook ->
+            bookKey(mergedBook) to mergedBook.copy(
+                history = mergedBook.history.sortedByDescending { it.recordedAt }
+            )
+        }
+        val hasLocalChangesForRemote =
+            mergedBackup.annualReadingGoal != remote.annualReadingGoal ||
+                mergedBackup.deletedBooks != remote.deletedBooks ||
+                mergedNormalizedByKey != remoteNormalizedByKey
+
         return MergeResult(
             mergedBackup = mergedBackup,
             addedFromRemoteCount = addedFromRemote,
             updatedFromRemoteCount = updatedFromRemote,
             deletedFromRemoteCount = deletedFromRemote,
-            totalBooks = mergedBackup.books.size
+            totalBooks = mergedBackup.books.size,
+            hasLocalChangesForRemote = hasLocalChangesForRemote
         )
     }
 

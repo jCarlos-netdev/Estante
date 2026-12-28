@@ -2,6 +2,8 @@ package com.carlos.estante.data.backup
 
 import android.accounts.Account
 import android.content.Context
+import com.carlos.estante.data.local.CharacterSyncStamp
+import com.carlos.estante.data.local.RelationSyncStamp
 import com.carlos.estante.data.repository.BookRepository
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
@@ -18,9 +20,18 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
+private data class LocalSyncSnapshot(
+    val books: List<Pair<Long, Long>>,
+    val history: List<Pair<Long, Long>>,
+    val goal: Int,
+    val characters: List<CharacterSyncStamp>,
+    val relations: List<RelationSyncStamp>
+)
+
 /**
- * Watches library, history, and goal changes when automatic Drive backup is enabled.
- * Coalesces rapid changes with a 5-second debounce and uploads silently if already authorized.
+ * Watches library, reading history, goal, and character map (characters + relations) changes
+ * when automatic Drive backup is enabled.
+ * Coalesces rapid edits with a 5-second debounce and syncs silently when authorized.
  */
 class AutoDriveBackupCoordinator(
     private val context: Context,
@@ -44,12 +55,16 @@ class AutoDriveBackupCoordinator(
                     combine(
                         repository.observeAllBooks(),
                         repository.observeRecentHistory(),
-                        repository.annualReadingGoal
-                    ) { books, history, goal ->
-                        Triple(
-                            books.map { it.id to it.updatedAt },
-                            history.map { it.id to it.recordedAt },
-                            goal
+                        repository.annualReadingGoal,
+                        repository.observeAllCharacterSyncStamps(),
+                        repository.observeAllRelationSyncStamps()
+                    ) { books, history, goal, characterStamps, relationStamps ->
+                        LocalSyncSnapshot(
+                            books = books.map { it.id to it.updatedAt },
+                            history = history.map { it.id to it.recordedAt },
+                            goal = goal,
+                            characters = characterStamps,
+                            relations = relationStamps
                         )
                     }
                         .distinctUntilChanged()
@@ -64,19 +79,21 @@ class AutoDriveBackupCoordinator(
                 val remoteResult = driveBackupClient.downloadBackupIfExists(token).getOrNull()
                     ?: return@collectLatest
                 isApplyingRemotePull = true
-                val mergedPair = try {
-                    repository.mergeWithRemoteAndPrepareUpload(remoteResult.content).getOrNull()
+                val prepared = try {
+                    repository.prepareRemoteSync(remoteResult.content).getOrNull()
                 } finally {
                     delay(300L) // Let Room flows settle from remote merge writes
                     isApplyingRemotePull = false
                 } ?: return@collectLatest
 
-                driveBackupClient.uploadBackup(
-                    accessToken = token,
-                    backupJson = mergedPair.first,
-                    knownFileId = remoteResult.fileId
-                ).onSuccess {
-                    repository.setLastDriveBackupAt(System.currentTimeMillis())
+                if (prepared.needsRemoteUpload) {
+                    driveBackupClient.uploadBackup(
+                        accessToken = token,
+                        backupJson = prepared.backupJson,
+                        knownFileId = remoteResult.fileId
+                    ).onSuccess {
+                        repository.setLastDriveBackupAt(System.currentTimeMillis())
+                    }
                 }
             }
     }
@@ -91,18 +108,18 @@ class AutoDriveBackupCoordinator(
         val remoteResult = driveBackupClient.downloadBackupIfExists(token).getOrNull() ?: return
         val remoteContent = remoteResult.content ?: return
         isApplyingRemotePull = true
-        val mergedPair = try {
-            repository.mergeWithRemoteAndPrepareUpload(remoteContent).getOrNull()
+        val prepared = try {
+            repository.prepareRemoteSync(remoteContent).getOrNull()
         } finally {
             delay(300L)
             isApplyingRemotePull = false
         } ?: return
 
-        // If local had pending deletions/changes not yet on Drive, push merged state back
-        if (mergedPair.first != remoteContent) {
+        // Only push back to Drive if local actually had pending deletions/changes not yet on Drive
+        if (prepared.needsRemoteUpload) {
             driveBackupClient.uploadBackup(
                 accessToken = token,
-                backupJson = mergedPair.first,
+                backupJson = prepared.backupJson,
                 knownFileId = remoteResult.fileId
             ).onSuccess {
                 repository.setLastDriveBackupAt(System.currentTimeMillis())

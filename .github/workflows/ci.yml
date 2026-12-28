@@ -42,4 +42,7 @@ jobs:
         run: python3 -m py_compile desktop/drive_sync.py desktop/estante_mapa.py
 
       - name: Check JS syntax
-        run: node --check desktop/ui/app.js
+        run: |
+          for f in desktop/ui/*.js; do
+            node --check "$f"
+          done

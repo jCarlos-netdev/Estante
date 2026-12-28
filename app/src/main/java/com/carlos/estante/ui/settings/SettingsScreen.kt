@@ -7,10 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,37 +23,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DataObject
-import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,21 +46,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.carlos.estante.data.backup.GoogleDriveBackupClient
 import com.carlos.estante.data.local.AppColorPalette
+import com.carlos.estante.data.local.AppIconStyle
 import com.carlos.estante.data.local.AppThemeMode
 import com.carlos.estante.data.remote.BookLookupService
 import com.carlos.estante.data.repository.BookRepository
-import com.carlos.estante.ui.components.EditorialCard
-import com.carlos.estante.ui.components.formatEpochMillis
 import com.carlos.estante.ui.theme.EstanteThemeColors
-import com.carlos.estante.ui.theme.previewColors
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
@@ -101,10 +73,10 @@ fun SettingsScreen(
     driveBackupClient: GoogleDriveBackupClient,
     themeMode: AppThemeMode,
     colorPalette: AppColorPalette,
-    iconStyle: com.carlos.estante.data.local.AppIconStyle,
+    iconStyle: AppIconStyle,
     onSelectTheme: (AppThemeMode) -> Unit,
     onSelectPalette: (AppColorPalette) -> Unit,
-    onSelectIconStyle: (com.carlos.estante.data.local.AppIconStyle) -> Unit,
+    onSelectIconStyle: (AppIconStyle) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val lastDriveBackupAt by repository.lastDriveBackupAt.collectAsStateWithLifecycle(initialValue = null)
@@ -488,242 +460,16 @@ fun SettingsScreen(
                 }
             }
 
-            // Aparência e Temas Card (Stitch style: 3-way segmented + 4-column swatch tiles)
+            // Aparência e Temas Card
             item {
-                val isCurrentlyDark = when (themeMode) {
-                    AppThemeMode.SYSTEM -> isSystemInDarkTheme()
-                    AppThemeMode.LIGHT -> false
-                    AppThemeMode.DARK -> true
-                }
-                EditorialCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = "Aparência e Temas",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        // 3-column segmented control: Claro | Escuro | Sistema
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ext.softSurface,
-                            border = BorderStroke(1.dp, ext.cardBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                listOf(
-                                    AppThemeMode.LIGHT to "Claro",
-                                    AppThemeMode.DARK to "Escuro",
-                                    AppThemeMode.SYSTEM to "Sistema"
-                                ).forEach { (mode, label) ->
-                                    val selected = themeMode == mode
-                                    Surface(
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(34.dp)
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .clickable { onSelectTheme(mode) }
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else ext.mutedText
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Paleta de destaque + 4-column swatch tiles
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Paleta de destaque",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.mutedText
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "Papel & Kindle",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                val paletteTiles = listOf(
-                                    Triple(AppColorPalette.INDIGO_INK, "Terracota", Icons.Rounded.Palette),
-                                    Triple(AppColorPalette.EMERALD_OBSIDIAN, "Esmeralda", Icons.Rounded.Eco),
-                                    Triple(AppColorPalette.AMETHYST_SLATE, "Ametista", Icons.Rounded.Diamond),
-                                    Triple(AppColorPalette.CARBON_AMBER, "E-Ink", Icons.Rounded.Contrast)
-                                )
-                                paletteTiles.forEach { (palette, shortName, icon) ->
-                                    val selected = colorPalette == palette
-                                    val swatch = palette.previewColors(isCurrentlyDark).primary
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.softSurface.copy(alpha = 0.5f),
-                                        border = BorderStroke(
-                                            width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else ext.cardBorder
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { onSelectPalette(palette) }
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(32.dp)
-                                                    .clip(CircleShape)
-                                                    .background(swatch),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (selected) Icons.Rounded.Check else icon,
-                                                    contentDescription = shortName,
-                                                    tint = if (palette == AppColorPalette.CARBON_AMBER && isCurrentlyDark) Color(0xFF111111) else Color.White,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                            Text(
-                                                text = shortName,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else ext.mutedText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            HorizontalDivider(
-                                color = ext.cardBorder,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Ícone do aplicativo",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.mutedText
-                                )
-                                Text(
-                                    text = "Acompanha o tema",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                com.carlos.estante.data.local.AppIconStyle.entries.forEach { style ->
-                                    val selected = iconStyle == style
-                                    val iconRes = com.carlos.estante.ui.theme.AppIconManager.previewDrawableRes(
-                                        style = style,
-                                        palette = colorPalette
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.softSurface.copy(alpha = 0.5f),
-                                        border = BorderStroke(
-                                            width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else ext.cardBorder
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { onSelectIconStyle(style) }
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            androidx.compose.foundation.Image(
-                                                painter = androidx.compose.ui.res.painterResource(id = iconRes),
-                                                contentDescription = style.label,
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .border(
-                                                        width = 1.dp,
-                                                        color = ext.cardBorder,
-                                                        shape = RoundedCornerShape(12.dp)
-                                                    )
-                                            )
-                                            Text(
-                                                text = style.label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else ext.mutedText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                SettingsAppearanceCard(
+                    themeMode = themeMode,
+                    colorPalette = colorPalette,
+                    iconStyle = iconStyle,
+                    onSelectTheme = onSelectTheme,
+                    onSelectPalette = onSelectPalette,
+                    onSelectIconStyle = onSelectIconStyle
+                )
             }
 
             // Section: Backup e Dados
@@ -735,356 +481,74 @@ fun SettingsScreen(
                 )
             }
 
-            // Google Drive Cloud Backup Card (Stitch layout: inner account box + 2-column 50/50 buttons)
+            // Google Drive Cloud Backup Card
             item {
-                EditorialCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CloudDone,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = "Backup no Google Drive",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            if (isDriveBusy) {
-                                CircularProgressIndicator(
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            } else {
-                                Switch(
-                                    checked = autoDriveBackupEnabled,
-                                    onCheckedChange = { enable ->
-                                        if (enable) {
-                                            startDriveAction(PendingDriveAction.ENABLE_AUTO)
-                                        } else {
-                                            scope.launch {
-                                                repository.setAutoDriveBackupEnabled(false)
-                                                snackbarHostState.showSnackbar("Backup automático desativado")
-                                            }
-                                        }
-                                    }
-                                )
+                GoogleDriveBackupCard(
+                    driveAccountEmail = driveAccountEmail,
+                    autoDriveBackupEnabled = autoDriveBackupEnabled,
+                    lastDriveBackupAt = lastDriveBackupAt,
+                    isDriveBusy = isDriveBusy,
+                    isCsvBusy = csvImportProgress != null,
+                    onToggleAutoBackup = { enable ->
+                        if (enable) {
+                            startDriveAction(PendingDriveAction.ENABLE_AUTO)
+                        } else {
+                            scope.launch {
+                                repository.setAutoDriveBackupEnabled(false)
+                                snackbarHostState.showSnackbar("Backup automático desativado")
                             }
                         }
-
-                        // Inner account & status box
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ext.softSurface.copy(alpha = 0.55f),
-                            border = BorderStroke(1.dp, ext.cardBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = driveAccountEmail?.takeIf { it.isNotBlank() } ?: "Conta não conectada",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    val statusSubtitle = buildString {
-                                        append(if (autoDriveBackupEnabled) "Automático" else "Manual")
-                                        if (lastDriveBackupAt != null) {
-                                            append(" · Último backup: ${formatEpochMillis(lastDriveBackupAt!!)}")
-                                        }
-                                    }
-                                    Text(
-                                        text = statusSubtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = ext.mutedText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                if (!driveAccountEmail.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = "Trocar conta",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (isDriveBusy) ext.mutedText else MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.clickable(enabled = !isDriveBusy && csvImportProgress == null) {
-                                            scope.launch {
-                                                repository.setDriveAccountEmail(null)
-                                                startDriveAction(PendingDriveAction.UPLOAD, forceAccountPicker = true)
-                                            }
-                                        }
-                                    )
-                                }
-                            }
+                    },
+                    onSwitchAccount = {
+                        scope.launch {
+                            repository.setDriveAccountEmail(null)
+                            startDriveAction(PendingDriveAction.UPLOAD, forceAccountPicker = true)
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SettingsActionPill(
-                                label = "Salvar agora",
-                                icon = Icons.Rounded.Backup,
-                                isPrimary = true,
-                                enabled = !isDriveBusy,
-                                modifier = Modifier.weight(1f),
-                                onClick = { startDriveAction(PendingDriveAction.UPLOAD) }
-                            )
-                            SettingsActionPill(
-                                label = "Restaurar",
-                                icon = Icons.Rounded.Restore,
-                                enabled = !isDriveBusy,
-                                modifier = Modifier.weight(1f),
-                                onClick = { showRestoreDriveConfirm = true }
-                            )
-                        }
-                    }
-                }
+                    },
+                    onUploadNow = { startDriveAction(PendingDriveAction.UPLOAD) },
+                    onRestoreRequest = { showRestoreDriveConfirm = true }
+                )
             }
 
-            // Importar / Exportar CSV (Stitch layout: title + description on top, 2-column 50/50 buttons below)
+            // Importar / Exportar CSV
             item {
-                EditorialCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "Importar / Exportar CSV",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                CsvImportExportCard(
+                    csvImportProgress = csvImportProgress,
+                    onImportCsv = {
+                        importCsvLauncher.launch(
+                            arrayOf(
+                                "text/csv",
+                                "text/comma-separated-values",
+                                "application/csv",
+                                "text/plain",
+                                "*/*"
                             )
-                            Text(
-                                text = "Compatível com planilhas do Skoob e Goodreads.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.mutedText
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SettingsActionPill(
-                                label = "Importar",
-                                icon = Icons.Rounded.UploadFile,
-                                enabled = csvImportProgress == null,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    importCsvLauncher.launch(
-                                        arrayOf(
-                                            "text/csv",
-                                            "text/comma-separated-values",
-                                            "application/csv",
-                                            "text/plain",
-                                            "*/*"
-                                        )
-                                    )
-                                }
-                            )
-                            SettingsActionPill(
-                                label = "Exportar",
-                                icon = Icons.Rounded.Download,
-                                enabled = csvImportProgress == null,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    exportCsvLauncher.launch("estante-${LocalDate.now()}.csv")
-                                }
-                            )
-                        }
-                        if (csvImportProgress != null) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
-                                    strokeWidth = 2.dp
-                                )
-                                Text(
-                                    text = csvImportProgress.orEmpty(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
+                        )
+                    },
+                    onExportCsv = {
+                        exportCsvLauncher.launch("estante-${LocalDate.now()}.csv")
                     }
-                }
+                )
             }
 
-            // Backup JSON (Stitch layout: title + description on top, 2-column 50/50 buttons below)
+            // Backup JSON
             item {
-                EditorialCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "Backup JSON",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Arquivo completo do acervo, notas e mapa de personagens.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.mutedText
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SettingsActionPill(
-                                label = "Importar",
-                                icon = Icons.Rounded.FileOpen,
-                                enabled = !isDriveBusy && csvImportProgress == null,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    importLauncher.launch(
-                                        arrayOf("application/json", "application/octet-stream", "text/plain")
-                                    )
-                                }
-                            )
-                            SettingsActionPill(
-                                label = "Exportar",
-                                icon = Icons.Rounded.SaveAlt,
-                                enabled = !isDriveBusy && csvImportProgress == null,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    exportLauncher.launch("estante-backup-${LocalDate.now()}.json")
-                                }
-                            )
-                        }
+                LocalJsonBackupCard(
+                    enabled = !isDriveBusy && csvImportProgress == null,
+                    onImportJson = {
+                        importLauncher.launch(
+                            arrayOf("application/json", "application/octet-stream", "text/plain")
+                        )
+                    },
+                    onExportJson = {
+                        exportLauncher.launch("estante-backup-${LocalDate.now()}.json")
                     }
-                }
+                )
             }
 
-            // Sobre & Atualizações (Stitch layout)
+            // Sobre & Atualizações
             item {
-                var isCheckingUpdate by remember { mutableStateOf(false) }
-                var updateStatusText by remember { mutableStateOf<String?>(null) }
-                var latestReleaseUrl by remember { mutableStateOf<String?>(null) }
-
-                EditorialCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "Sobre o Estante",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = updateStatusText ?: "Estante v${com.carlos.estante.BuildConfig.VERSION_NAME} · Open source (MIT)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.mutedText
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            if (latestReleaseUrl != null) {
-                                SettingsActionPill(
-                                    label = "Baixar",
-                                    isPrimary = true,
-                                    onClick = {
-                                        runCatching {
-                                            val intent = android.content.Intent(
-                                                android.content.Intent.ACTION_VIEW,
-                                                android.net.Uri.parse(latestReleaseUrl)
-                                            )
-                                            context.startActivity(intent)
-                                        }
-                                    }
-                                )
-                            } else {
-                                SettingsActionPill(
-                                    label = if (isCheckingUpdate) "Verificando..." else "Atualizações",
-                                    isOutlinedPrimary = true,
-                                    enabled = !isCheckingUpdate,
-                                    onClick = {
-                                        isCheckingUpdate = true
-                                        scope.launch {
-                                            val result = withContext(Dispatchers.IO) {
-                                                runCatching {
-                                                    val conn = java.net.URL(
-                                                        "https://api.github.com/repos/JoseCarlos67/Estante/releases/latest"
-                                                    ).openConnection() as java.net.HttpURLConnection
-                                                    conn.requestMethod = "GET"
-                                                    conn.connectTimeout = 8000
-                                                    conn.readTimeout = 8000
-                                                    conn.setRequestProperty("Accept", "application/vnd.github+json")
-                                                    conn.setRequestProperty("User-Agent", "EstanteAndroid")
-                                                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                                                    conn.disconnect()
-                                                    val tagRegex = Regex(""""tag_name"\s*:\s*"([^"]+)"""")
-                                                    val urlRegex = Regex(""""html_url"\s*:\s*"(https://github\.com/[^"]+/releases/tag/[^"]+)"""")
-                                                    val latestTag = tagRegex.find(body)?.groupValues?.get(1)
-                                                        ?: error("Tag não encontrada")
-                                                    val releaseUrl = urlRegex.find(body)?.groupValues?.get(1)
-                                                        ?: "https://github.com/JoseCarlos67/Estante/releases/latest"
-                                                    latestTag to releaseUrl
-                                                }
-                                            }
-                                            isCheckingUpdate = false
-                                            result.onSuccess { (latestTag, releaseUrl) ->
-                                                val cleanLatest = latestTag.removePrefix("v")
-                                                val current = com.carlos.estante.BuildConfig.VERSION_NAME
-                                                if (cleanLatest != current) {
-                                                    updateStatusText = "Nova versão disponível: $latestTag"
-                                                    latestReleaseUrl = releaseUrl
-                                                } else {
-                                                    updateStatusText = "Você já está na versão mais recente ($latestTag)."
-                                                }
-                                            }.onFailure {
-                                                updateStatusText = "Não foi possível verificar agora (sem conexão?)."
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
+                AboutAndUpdatesCard()
             }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
@@ -1114,67 +578,5 @@ fun SettingsScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun SettingsActionPill(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    isPrimary: Boolean = false,
-    isOutlinedPrimary: Boolean = false,
-    enabled: Boolean = true,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val ext = EstanteThemeColors.extended
-    val containerColor = when {
-        isPrimary && enabled -> MaterialTheme.colorScheme.primary
-        isPrimary -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-        isOutlinedPrimary -> Color.Transparent
-        else -> ext.softSurface
-    }
-    val contentColor = when {
-        isPrimary -> MaterialTheme.colorScheme.onPrimary
-        isOutlinedPrimary && enabled -> MaterialTheme.colorScheme.primary
-        enabled -> MaterialTheme.colorScheme.onSurface
-        else -> ext.mutedText
-    }
-    val border = when {
-        isPrimary -> null
-        isOutlinedPrimary -> BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        else -> BorderStroke(1.dp, ext.cardBorder)
-    }
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = containerColor,
-        border = border,
-        modifier = modifier
-            .height(38.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor,
-                maxLines = 1
-            )
-        }
     }
 }

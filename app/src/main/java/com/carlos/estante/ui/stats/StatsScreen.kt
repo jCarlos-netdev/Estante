@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,13 +64,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.carlos.estante.data.local.AppThemeMode
-import com.carlos.estante.data.local.UserPreferencesRepository
 import com.carlos.estante.data.local.model.BookFormat
 import com.carlos.estante.data.local.model.HistoryEntryType
 import com.carlos.estante.data.local.model.ReadingStatus
 import com.carlos.estante.data.repository.BookRepository
-import com.carlos.estante.domain.StatsCalculator
 import com.carlos.estante.ui.components.EditorialCard
 import com.carlos.estante.ui.components.formatDurationMinutes
 import com.carlos.estante.ui.components.formatEpochMillisDateOnly
@@ -91,17 +89,14 @@ fun StatsScreen(
     onOpenSettings: () -> Unit,
     onBookClick: (Long) -> Unit
 ) {
-    val books by repository.observeAllBooks().collectAsStateWithLifecycle(initialValue = emptyList())
-    val allHistory by repository.observeAllHistory().collectAsStateWithLifecycle(initialValue = emptyList())
-    val recentHistory = remember(allHistory) { allHistory.take(50) }
-    val annualGoal by repository.annualReadingGoal.collectAsStateWithLifecycle(
-        initialValue = UserPreferencesRepository.DEFAULT_ANNUAL_GOAL
-    )
-    val currentYear = remember { LocalDate.now().year }
-    val stats = remember(books, allHistory, currentYear) {
-        StatsCalculator.calculate(books, currentYear, allHistory)
-    }
-    val booksById = remember(books) { books.associateBy { it.id } }
+    val viewModel: StatsViewModel = viewModel(factory = StatsViewModel.factory(repository))
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val recentHistory = uiState.recentHistory
+    val annualGoal = uiState.annualGoal
+    val currentYear = uiState.currentYear
+    val stats = uiState.stats
+    val booksById = uiState.booksById
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -715,7 +710,7 @@ fun StatsScreen(
                     onClick = {
                         val parsed = goalInput.toIntOrNull()
                         if (parsed != null && parsed > 0) {
-                            scope.launch { repository.setAnnualReadingGoal(parsed) }
+                            viewModel.updateAnnualGoal(parsed)
                             showGoalDialog = false
                         }
                     }

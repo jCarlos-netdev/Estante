@@ -240,6 +240,13 @@ class UserPreferencesRepository(private val context: Context) {
         return decodeTombstones(raw)
     }
 
+    suspend fun setCharacterMapUpdatedAtMap(map: Map<String, Long>) {
+        val encoded = tombstoneJson.encodeToString(tombstoneSerializer, map)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.CHARACTER_MAP_UPDATED_AT] = encoded
+        }
+    }
+
     suspend fun recordCharacterMapUpdatedAt(bookKey: String, updatedAt: Long = System.currentTimeMillis()) {
         context.dataStore.edit { prefs ->
             val current = decodeTombstones(prefs[Keys.CHARACTER_MAP_UPDATED_AT]).toMutableMap()

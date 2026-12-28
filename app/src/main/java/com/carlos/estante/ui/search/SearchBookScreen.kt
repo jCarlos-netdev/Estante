@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,12 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,22 +55,19 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.carlos.estante.data.local.entity.BookEntity
 import com.carlos.estante.data.local.model.BookFormat
 import com.carlos.estante.data.local.model.ReadingStatus
 import com.carlos.estante.data.remote.BookLookupService
 import com.carlos.estante.data.remote.BookSearchResult
-import com.carlos.estante.data.repository.AddBookResult
 import com.carlos.estante.data.repository.BookRepository
 import com.carlos.estante.domain.BookDuplicateMatcher
 import com.carlos.estante.domain.StatusTransitionHelper
 import com.carlos.estante.ui.components.BarcodeScannerIcon
 import com.carlos.estante.ui.components.BookCover
 import com.carlos.estante.ui.components.EditorialCard
-import com.carlos.estante.ui.components.icon
 import com.carlos.estante.ui.theme.EstanteThemeColors
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 @Composable
 fun SearchBookScreen(
@@ -88,48 +79,37 @@ fun SearchBookScreen(
     onOpenManualAdd: (prefillIsbn: String?) -> Unit,
     onBookAdded: (Long) -> Unit
 ) {
-    var query by rememberSaveable { mutableStateOf(initialQuery.orEmpty()) }
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var hasSearched by remember { mutableStateOf(false) }
-    var searchedIsbn by remember { mutableStateOf<String?>(null) }
-    var results by remember { mutableStateOf<List<BookSearchResult>>(emptyList()) }
-    var expandedIndex by remember { mutableIntStateOf(0) }
-    var selectedFormat by remember { mutableStateOf(BookFormat.PHYSICAL) }
-    var isSaving by remember { mutableStateOf(false) }
-
-    val existingBooks by repository.observeAllBooks().collectAsStateWithLifecycle(initialValue = emptyList())
+    val viewModel: SearchBookViewModel = viewModel(
+        key = "search_book_${initialQuery.orEmpty()}",
+        factory = SearchBookViewModel.factory(lookupService, repository, initialQuery)
+    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    var searchJob by remember { mutableStateOf<Job?>(null) }
     val ext = EstanteThemeColors.extended
 
-    fun performSearch(searchText: String) {
-        val trimmed = searchText.trim()
-        if (trimmed.isEmpty()) return
-        searchJob?.cancel()
-        searchJob = scope.launch {
-            isLoading = true
-            errorMessage = null
-            hasSearched = true
-            searchedIsbn = StatusTransitionHelper.normalizeIsbn(trimmed)
-            expandedIndex = 0
-            lookupService.search(trimmed)
-                .onSuccess { list -> results = list }
-                .onFailure { err ->
-                    results = emptyList()
-                    errorMessage = err.message ?: "Erro ao buscar livros. Verifique sua conexão."
-                }
-            isLoading = false
+    LaunchedEffect(viewModel) {
+        viewModel.snackbarMessages.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is SearchBookEvent.BookAdded -> onBookAdded(event.bookId)
+            }
         }
     }
 
-    LaunchedEffect(initialQuery) {
-        if (!initialQuery.isNullOrBlank()) {
-            query = initialQuery
-            performSearch(initialQuery)
-        }
-    }
+    val query = uiState.query
+    val isLoading = uiState.isLoading
+    val errorMessage = uiState.errorMessage
+    val hasSearched = uiState.hasSearched
+    val searchedIsbn = uiState.searchedIsbn
+    val results = uiState.results
+    val expandedIndex = uiState.expandedIndex
+    val selectedFormat = uiState.selectedFormat
+    val isSaving = uiState.isSaving
+    val existingBooks = uiState.existingBooks
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -229,20 +209,20 @@ fun SearchBookScreen(
                             }
                             BasicTextField(
                                 value = query,
-                                onValueChange = { query = it },
+                                onValueChange = { viewModel.onQueryChange(it) },
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { performSearch(query) }),
+                                keyboardActions = KeyboardActions(onSearch = { viewModel.performSearch() }),
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                         if (query.isNotEmpty()) {
                             IconButton(
-                                onClick = { query = "" },
+                                onClick = { viewModel.onClearQuery() },
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
@@ -254,7 +234,7 @@ fun SearchBookScreen(
                             }
                         }
                         Button(
-                            onClick = { performSearch(query) },
+                            onClick = { viewModel.performSearch() },
                             shape = RoundedCornerShape(9.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier.height(32.dp)
@@ -389,41 +369,16 @@ fun SearchBookScreen(
                                     existingBook = existingMatch,
                                     isSaving = isSaving,
                                     selectedFormat = selectedFormat,
-                                    onSelectFormat = { selectedFormat = it },
+                                    onSelectFormat = { viewModel.onSelectFormat(it) },
                                     onOpenExisting = { existingId -> onBookAdded(existingId) },
-                                    onAddWithStatus = { status ->
-                                        if (isSaving) return@ExpandedEditionCard
-                                        isSaving = true
-                                        scope.launch {
-                                            try {
-                                                when (
-                                                    val res = repository.addBook(
-                                                        item.toBookEntity(format = selectedFormat, status = status)
-                                                    )
-                                                ) {
-                                                    is AddBookResult.Added -> onBookAdded(res.bookId)
-                                                    is AddBookResult.Duplicate -> {
-                                                        isSaving = false
-                                                        snackbarHostState.showSnackbar(
-                                                            "\"${res.existingBook.title}\" já está na sua estante."
-                                                        )
-                                                    }
-                                                }
-                                            } catch (err: Throwable) {
-                                                isSaving = false
-                                                snackbarHostState.showSnackbar(
-                                                    "Erro ao salvar livro: ${err.message}"
-                                                )
-                                            }
-                                        }
-                                    }
+                                    onAddWithStatus = { status -> viewModel.addBook(item, status) }
                                 )
                             } else {
                                 CompactEditionCard(
                                     item = item,
                                     existingBookId = existingMatch?.id,
                                     onOpenExisting = { existingId -> onBookAdded(existingId) },
-                                    onExpandClick = { expandedIndex = index }
+                                    onExpandClick = { viewModel.onSelectExpanded(index) }
                                 )
                             }
                         }
