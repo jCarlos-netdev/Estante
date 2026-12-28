@@ -1,4 +1,4 @@
-# Estante — Gerenciador Pessoal de Leituras (Android & Desktop)
+# Estante — Gerenciador Pessoal de Leituras (Android, iOS/Web PWA & Desktop)
 
 [![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/jCarlos-netdev/Estante?label=Download&color=22C55E)](https://github.com/jCarlos-netdev/Estante/releases/latest)
@@ -7,15 +7,19 @@
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
 [![Android](https://img.shields.io/badge/Android-API%2026%2B-3DDC84.svg)](https://developer.android.com/)
 
-Aplicativo Android nativo e **open source**, desenvolvido em **Kotlin + Jetpack Compose**, acompanhado de um **Editor Desktop (Windows & Linux)** para mapas de personagens — tudo **offline-first**, com suporte a livros físicos, Kindle, celular e audiobooks, importação do Skoob/Goodreads e sincronização automática bidirecional na sua própria conta do **Google Drive**.
+Aplicativo **open source** de gerenciamento pessoal de leituras disponível para **Android nativo (Kotlin + Jetpack Compose)**, **iPhone / iPad / Web (PWA instalável)** e **Desktop (Windows & Linux)** para mapas de personagens — tudo **offline-first**, com suporte a livros físicos, Kindle, celular e audiobooks, importação do Skoob/Goodreads e sincronização bidirecional na sua própria conta do **Google Drive**.
 
 ## Download Rápido
 
-Clique no botão correspondente abaixo para baixar a versão mais recente (sem precisar compilar):
+Clique no botão correspondente abaixo para baixar ou abrir a versão mais recente (sem precisar compilar):
 
 <p align="center">
   <a href="https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante.apk">
     <img src="https://img.shields.io/badge/Baixe_aqui-Android_(Estante.apk)-22C55E?style=for-the-badge&logo=android&logoColor=white" alt="Baixe aqui — Android (Estante.apk)" />
+  </a>
+  &nbsp;
+  <a href="https://jcarlos-netdev.github.io/Estante/">
+    <img src="https://img.shields.io/badge/Abrir_App-iPhone_%2F_Web_(PWA)-9E3B20?style=for-the-badge&logo=apple&logoColor=white" alt="Abrir App — iPhone / Web (PWA)" />
   </a>
   &nbsp;
   <a href="https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante-Mapa.exe">
@@ -23,9 +27,10 @@ Clique no botão correspondente abaixo para baixar a versão mais recente (sem p
   </a>
 </p>
 
-| Plataforma | Download | Como usar |
+| Plataforma | Acesso / Download | Como usar |
 | :--- | :---: | :--- |
 | **Android (8.0+)** | [![Baixe aqui](https://img.shields.io/badge/Baixe_aqui-APK-22C55E?style=flat-square&logo=android&logoColor=white)](https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante.apk) | Baixe no celular e toque para instalar |
+| **iPhone / iPad / Web (PWA)** | [![Abrir PWA](https://img.shields.io/badge/Abrir-PWA_Offline-9E3B20?style=flat-square&logo=safari&logoColor=white)](https://jcarlos-netdev.github.io/Estante/) | No iPhone, abra no **Safari** → toque em **Compartilhar** → **Adicionar à Tela de Início** (funciona 100% offline, grátis, sem App Store) |
 | **Windows (10/11)** | [![Baixe aqui](https://img.shields.io/badge/Baixe_aqui-EXE-0078D6?style=flat-square&logo=windows&logoColor=white)](https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante-Mapa.exe) | Baixe e dê duplo clique — **não precisa instalar Python** *(se o Windows SmartScreen avisar na primeira execução, clique em "Mais informações → Executar assim mesmo")* |
 | **Linux** | [![Código](https://img.shields.io/badge/Ver_pasta-desktop/-4F46E5?style=flat-square&logo=linux&logoColor=white)](desktop/) | Execute `./desktop/estante-mapa` (ou `./desktop/install-desktop.sh` para adicionar ao menu) |
 
@@ -131,17 +136,21 @@ O projeto inclui um aplicativo desktop para **Linux e Windows** em [desktop/](de
 
 Inclui ícone próprio (`.svg`, `.png` e `.ico`), **identidade visual editorial alinhada ao Android** (monograma `e.`, tipografia serifada e **4 paletas** — *Terracota*, *Esmeralda*, *Ametista* e *E-Ink* — nos modos Claro e Escuro), **curvas Bézier suaves** (com linhas tracejadas em conflitos), **Modo Foco**, nós em 2 linhas, **auto-organização hierárquica BFS** + física de repulsão em tempo real, botão **`⇄`** para inverter direção de relações, **Desfazer / Refazer (`Ctrl+Z` / `Ctrl+Y`)**, **importação flexível de JSON** (aceita tanto mapas individuais `mapa-*.json` quanto o backup completo `estante-backup-*.json` com **seletor editorial de obras e busca no topo**), **sincronização automática bidirecional com o Google Drive** (mesmo arquivo `estante-backup.json` do Android, com filtro de *tombstones*, séries/volumes e salvamento automático a cada 3s), exportação em **JSON** e **PNG editorial**, além de envio em 1 clique direto para a pasta **Downloads** do celular conectado via USB (`ADB`).
 
+### Versão iPhone / iPad / Web (PWA)
+O Estante também está disponível como **Progressive Web App (PWA) 100% offline-first** em [web/](web/), publicado automaticamente no GitHub Pages em [**`jcarlos-netdev.github.io/Estante`**](https://jcarlos-netdev.github.io/Estante/):
+- **Instalação gratuita no iPhone / iPad (sem App Store):** abra o link no **Safari** → toque em **Compartilhar** → **Adicionar à Tela de Início** para abrir em tela cheia com ícone próprio, suporte a *safe-areas* do iOS e cor da barra de status sincronizada ao tema.
+- **Experiência alinhada ao Android v1.3:** mesma identidade visual editorial com **4 paletas** (*Terracota, Esmeralda, Ametista e E-Ink* × Claro/Escuro), **Minha Estante** (Lista, Grade e **Estante 3D**), **Detalhes da edição** (status/datas exatas, progresso, meias estrelas, notas, tags, empréstimos, releituras e exportação Markdown `.md`), **Busca online** (BrasilAPI / Open Library / Google Books) + **Scanner ISBN**.
+- **Mapa de Personagens Touch & Estatísticas:** grafo interativo com arraste, *pinch-to-zoom*, curvas Bézier, Modo Foco e layout BFS; tela de **Histórico & Estatísticas** com gráfico mensal (`J–D`), streak, top autores/editoras e geração de **Posts / Retrospectiva Anual PNG** com compartilhamento nativo via **Web Share API**.
+- **100% compatível com Android e Desktop:** armazena tudo offline em **IndexedDB + Service Worker (Workbox)**, importa/exporta `estante-backup.json` (com *tombstones* e datas `epochDay`) e CSV (Skoob/Goodreads) e sincroniza diretamente com o mesmo **Google Drive (`appDataFolder`)**.
+
 ---
 
 ## Tecnologias Utilizadas
 
-- **Linguagem & UI**: Kotlin 2.0, Jetpack Compose, Material 3 (`Icons.Rounded`), Navigation Compose, AppWidget
-- **Arquitetura & Estado**: `ViewModel` + `StateFlow` (`UiState`), delegates de repositório por domínio
-- **Persistência local**: Room (SQLite com migrações `v1 → v2 → v3 → v4 → v5 → v6`), DataStore Preferences
-- **Câmera & Código de barras**: CameraX + Google ML Kit Barcode Scanning
-- **Rede & Imagens**: OkHttp (pool HTTP compartilhado), Kotlinx Serialization, Coil (cache offline persistente)
-- **Nuvem & Desktop**: Google Play Services Auth (`AuthorizationClient`), Google Drive REST API v3, GTK 4 + WebKit 6 (Linux), PyWebView / PyInstaller (Windows)
-- **Qualidade & CI**: testes unitários (JUnit) e automação no GitHub Actions (`.github/workflows/ci.yml` e `release.yml`)
+- **Android (Nativo)**: Kotlin 2.0, Jetpack Compose, Material 3 (`Icons.Rounded`), Navigation Compose, `ViewModel` + `StateFlow`, Room (SQLite v6), DataStore, CameraX + ML Kit, OkHttp, Coil, AppWidget
+- **PWA (iPhone / iPad / Web)**: Vite 6, Preact, TypeScript, IndexedDB (`idb`), Workbox (`vite-plugin-pwa`), HTML5 Canvas, Web Share API, Google Identity Services (OAuth 2.0 Web)
+- **Desktop (Linux & Windows)**: Python 3, GTK 4 + WebKit 6 (Linux), PyWebView / PyInstaller (Windows), HTML5 Canvas modular
+- **Nuvem, Qualidade & CI/CD**: Google Drive REST API v3 (`appDataFolder`), JUnit, Vitest e GitHub Actions ([`ci.yml`](.github/workflows/ci.yml), [`release.yml`](.github/workflows/release.yml) e [`pages.yml`](.github/workflows/pages.yml))
 
 ---
 
@@ -149,19 +158,22 @@ Inclui ícone próprio (`.svg`, `.png` e `.ico`), **identidade visual editorial 
 
 ### Requisitos
 - **Android**: **JDK 17+**, **Android SDK 35** (`compileSdk = 35`, `minSdk = 26`), **Android Studio** (Ladybug ou mais recente) ou Gradle Wrapper via terminal.
+- **PWA (iPhone / Web — código-fonte)**: **Node.js 20+** e `npm`.
 - **Desktop (Linux — código-fonte)**: **Python 3.10+** e opcionalmente GTK 4 + WebKit 6 (`python3-gobject`, `gtk4`, `webkitgtk6.0` — sem eles, abre automaticamente em modo app no Chrome/Chromium).
 - **Desktop (Windows)**: nenhuma dependência usando `Estante-Mapa.exe`; para rodar do código-fonte, **Python 3.10+** (ou instalação automática via `estante-mapa.bat` com `winget`).
 
 ### Build pela linha de comando
 ```bash
-# Rodar testes unitários
+# Android — testes unitários e APKs
 ./gradlew testDebugUnitTest
-
-# Gerar APK de debug
 ./gradlew assembleDebug
+./gradlew assembleRelease # gera app/build/outputs/apk/release/Estante.apk
 
-# Gerar APK de release otimizado (R8 + shrinkResources -> app/build/outputs/apk/release/Estante.apk)
-./gradlew assembleRelease
+# PWA (iPhone / Web) — desenvolvimento, testes e build de produção
+npm --prefix web install
+npm --prefix web run dev
+npm --prefix web test
+npm --prefix web run build
 ```
 
 ### Publicando Novas Versões (GitHub Releases)
@@ -178,6 +190,8 @@ Para habilitar o backup na nuvem em uma nova assinatura/projeto:
 2. Em **Google Auth Platform → Tela de permissão OAuth**, adicione o escopo `https://www.googleapis.com/auth/drive.appdata`.
 3. **Para o Android:** em **Clientes → Criar cliente → Android**, cadastre o pacote `com.carlos.estante` e o **SHA-1** do seu certificado de assinatura.
 4. **Para o App Desktop (Windows/Linux):** no **mesmo projeto** do Google Cloud, crie outro cliente em **Clientes → Criar cliente → App para computador (Desktop app)**, baixe o `client_secret.json` e selecione-o no botão **Google Drive** dentro do editor desktop. Como ambos os clientes pertencem ao mesmo projeto, eles compartilham automaticamente o mesmo arquivo `estante-backup.json` na pasta privada `appDataFolder`.
+5. **Para o PWA (iPhone / Web):** no **mesmo projeto** do Google Cloud, crie um cliente **Aplicativo da Web** com origem JavaScript autorizada `https://jcarlos-netdev.github.io` (e `http://localhost:5173` para desenvolvimento). Cadastre o Client ID na variável `VITE_GOOGLE_CLIENT_ID` em **Settings → Secrets and variables → Actions → Variables** (ou informe-o diretamente na tela de Configurações do PWA).
+   - Para ativar a hospedagem gratuita no GitHub Pages, basta ir em **Settings → Pages → Source: GitHub Actions** — o workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publica a pasta `web/` automaticamente a cada push na `main`.
 
 ---
 
@@ -219,6 +233,17 @@ desktop/
 ├── icons/                   # Ícones próprios (.svg, .png, .ico)
 └── ui/                      # Interface modular do editor (index.html, style.css, state.js,
                              # physics.js, canvas.js, drive.js, ui_panels.js e app.js)
+
+web/                         # Estante PWA (iPhone / iPad / Web — Vite + Preact + TypeScript + Workbox)
+├── public/                  # Ícones PWA e apple-touch-icon (180×180, 192×192, 512×512)
+└── src/
+    ├── models/              # Contratos TypeScript 1:1 com BackupModels.kt e epochDay
+    ├── data/                # IndexedDB (idb), backupManager, csvImporter, bookLookup,
+    │                        # characterGraphEngine, statsCalculator, shareImageRenderer e googleDriveSync
+    ├── components/          # BookCover, Bookshelf3D, Icons, ProgressSheet, QuickBookModal,
+    │                        # IsbnScannerModal e SharePostModal
+    └── views/               # LibraryView, BookDetailView, SearchBookView, CharacterMapView,
+                             # StatsView e SettingsView
 ```
 
 ---
