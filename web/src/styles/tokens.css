@@ -1,0 +1,180 @@
+/* Estante v1.3.1 Editorial Design Tokens (1:1 parity with Android Theme.kt & Desktop) */
+:root,
+[data-palette="terracotta"][data-theme="dark"],
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14100E;
+  --surface: #1B1512;
+  --card: #1F1916;
+  --soft: #2A221E;
+  --border: #382E29;
+  --text: #F3EDE2;
+  --muted: #BFB5A6;
+  --primary: #DF9243;
+  --on-primary: #14100E;
+  --primary-container: #4A2E14;
+  --on-primary-container: #FDE2C4;
+  --teal: #6BB3A0;
+  --on-teal: #0B241D;
+  --danger: #F2B8B5;
+  --danger-bg: #5C1916;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --nav-bg: rgba(25, 20, 17, 0.92);
+}
+
+[data-palette="terracotta"][data-theme="light"],
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F6F1E7;
+  --surface: #EFE8DA;
+  --card: #FCF9F2;
+  --soft: #ECE4D5;
+  --border: #DDD3C2;
+  --text: #211D18;
+  --muted: #5E554B;
+  --primary: #9E3B20;
+  --on-primary: #FFFFFF;
+  --primary-container: #F5DFD7;
+  --on-primary-container: #4A180B;
+  --teal: #345941;
+  --on-teal: #FFFFFF;
+  --danger: #B3261E;
+  --danger-bg: #F9DEDC;
+  --shadow: 0 6px 20px rgba(33, 29, 24, 0.08);
+  --nav-bg: rgba(252, 249, 242, 0.92);
+}
+
+[data-palette="emerald"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121716;
+  --surface: #161D1B;
+  --card: #1B2220;
+  --soft: #242E2B;
+  --border: #32403C;
+  --text: #ECF3F0;
+  --muted: #9EB0A9;
+  --primary: #2DD4A3;
+  --on-primary: #03261C;
+  --primary-container: #113C30;
+  --on-primary-container: #C2F7E6;
+  --teal: #60B4D8;
+  --on-teal: #08222E;
+  --danger: #F2B8B5;
+  --danger-bg: #5A1916;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --nav-bg: rgba(22, 29, 27, 0.92);
+}
+
+[data-palette="emerald"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F6FAF8;
+  --surface: #ECF4F0;
+  --card: #FFFFFF;
+  --soft: #E9F2EE;
+  --border: #D5E3DC;
+  --text: #151C19;
+  --muted: #4F615A;
+  --primary: #0B7A5E;
+  --on-primary: #FFFFFF;
+  --primary-container: #D5F2E8;
+  --on-primary-container: #032D22;
+  --teal: #2B5C78;
+  --on-teal: #FFFFFF;
+  --danger: #C62828;
+  --danger-bg: #FDE2E1;
+  --shadow: 0 6px 20px rgba(21, 28, 25, 0.08);
+  --nav-bg: rgba(255, 255, 255, 0.92);
+}
+
+[data-palette="amethyst"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14151C;
+  --surface: #181A23;
+  --card: #1D1F2A;
+  --soft: #272A38;
+  --border: #363A4D;
+  --text: #F0EFF7;
+  --muted: #A3A6BA;
+  --primary: #A78BFA;
+  --on-primary: #1B0D3E;
+  --primary-container: #332459;
+  --on-primary-container: #EBE4FF;
+  --teal: #4FD1C5;
+  --on-teal: #062624;
+  --danger: #F2B8B5;
+  --danger-bg: #5A1916;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --nav-bg: rgba(24, 26, 35, 0.92);
+}
+
+[data-palette="amethyst"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F8F7FC;
+  --surface: #F0EEF9;
+  --card: #FFFFFF;
+  --soft: #EEECF7;
+  --border: #DDD9EC;
+  --text: #191821;
+  --muted: #5B586B;
+  --primary: #6B46C1;
+  --on-primary: #FFFFFF;
+  --primary-container: #EDE6FA;
+  --on-primary-container: #241052;
+  --teal: #2C7A7B;
+  --on-teal: #FFFFFF;
+  --danger: #C62828;
+  --danger-bg: #FDE2E1;
+  --shadow: 0 6px 20px rgba(25, 24, 33, 0.08);
+  --nav-bg: rgba(255, 255, 255, 0.92);
+}
+
+[data-palette="eink"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0D0D0D;
+  --surface: #131313;
+  --card: #181818;
+  --soft: #232323;
+  --border: #363636;
+  --text: #F2F2EE;
+  --muted: #A3A39E;
+  --primary: #EAEAE6;
+  --on-primary: #111111;
+  --primary-container: #2D2D2B;
+  --on-primary-container: #F2F2EE;
+  --teal: #C2C2BC;
+  --on-teal: #111111;
+  --danger: #E0B4B0;
+  --danger-bg: #3A2322;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --nav-bg: rgba(18, 18, 18, 0.94);
+}
+
+[data-palette="eink"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F4F1;
+  --surface: #EBEBE6;
+  --card: #FFFFFF;
+  --soft: #E8E8E3;
+  --border: #C6C6C1;
+  --text: #111111;
+  --muted: #4E4E4B;
+  --primary: #1A1A1A;
+  --on-primary: #FFFFFF;
+  --primary-container: #E2E2DC;
+  --on-primary-container: #111111;
+  --teal: #333330;
+  --on-teal: #FFFFFF;
+  --danger: #8C1D18;
+  --danger-bg: #EDEDEA;
+  --shadow: 0 4px 16px rgba(17, 17, 17, 0.08);
+  --nav-bg: rgba(255, 255, 255, 0.94);
+}
+
+:root {
+  --font-serif: Georgia, "Noto Serif", "Liberation Serif", serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", system-ui, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --radius-card: 18px;
+  --radius-pill: 999px;
+}
