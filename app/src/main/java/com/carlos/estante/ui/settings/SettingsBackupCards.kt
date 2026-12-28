@@ -359,7 +359,7 @@ internal fun AboutAndUpdatesCard() {
                                 val result = withContext(Dispatchers.IO) {
                                     runCatching {
                                         val conn = URL(
-                                            "https://api.github.com/repos/JoseCarlos67/Estante/releases/latest"
+                                            "https://api.github.com/repos/jCarlos-netdev/Estante/releases/latest"
                                         ).openConnection() as HttpURLConnection
                                         conn.requestMethod = "GET"
                                         conn.connectTimeout = 8000
@@ -373,7 +373,7 @@ internal fun AboutAndUpdatesCard() {
                                         val latestTag = tagRegex.find(body)?.groupValues?.get(1)
                                             ?: error("Tag não encontrada")
                                         val releaseUrl = urlRegex.find(body)?.groupValues?.get(1)
-                                            ?: "https://github.com/JoseCarlos67/Estante/releases/latest"
+                                            ?: "https://github.com/jCarlos-netdev/Estante/releases/latest"
                                         latestTag to releaseUrl
                                     }
                                 }

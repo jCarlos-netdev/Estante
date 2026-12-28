@@ -26,7 +26,7 @@ Obrigado pelo interesse em contribuir com o **Estante**! Este projeto é open so
 
    # Desktop (Linux / Windows)
    python3 -m py_compile desktop/drive_sync.py desktop/estante_mapa.py
-   node --check desktop/ui/app.js
+   for f in desktop/ui/*.js; do node --check "$f"; done
    ```
 
 ## Diretrizes para Pull Requests

@@ -1,7 +1,8 @@
 # Estante — Gerenciador Pessoal de Leituras (Android & Desktop)
 
 [![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/JoseCarlos67/Estante?label=Download&color=22C55E)](https://github.com/JoseCarlos67/Estante/releases/latest)
+[![Release](https://img.shields.io/github/v/release/jCarlos-netdev/Estante?label=Download&color=22C55E)](https://github.com/jCarlos-netdev/Estante/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/jCarlos-netdev/Estante/ci.yml?branch=main&label=CI)](https://github.com/jCarlos-netdev/Estante/actions/workflows/ci.yml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF.svg)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
 [![Android](https://img.shields.io/badge/Android-API%2026%2B-3DDC84.svg)](https://developer.android.com/)
@@ -13,22 +14,22 @@ Aplicativo Android nativo e **open source**, desenvolvido em **Kotlin + Jetpack 
 Clique no botão correspondente abaixo para baixar a versão mais recente (sem precisar compilar):
 
 <p align="center">
-  <a href="https://github.com/JoseCarlos67/Estante/releases/latest/download/Estante.apk">
+  <a href="https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante.apk">
     <img src="https://img.shields.io/badge/Baixe_aqui-Android_(Estante.apk)-22C55E?style=for-the-badge&logo=android&logoColor=white" alt="Baixe aqui — Android (Estante.apk)" />
   </a>
   &nbsp;
-  <a href="https://github.com/JoseCarlos67/Estante/releases/latest/download/Estante-Mapa.exe">
+  <a href="https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante-Mapa.exe">
     <img src="https://img.shields.io/badge/Baixe_aqui-Windows_(Estante--Mapa.exe)-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Baixe aqui — Windows (Estante-Mapa.exe)" />
   </a>
 </p>
 
 | Plataforma | Download | Como usar |
 | :--- | :---: | :--- |
-| **Android (8.0+)** | [![Baixe aqui](https://img.shields.io/badge/Baixe_aqui-APK-22C55E?style=flat-square&logo=android&logoColor=white)](https://github.com/JoseCarlos67/Estante/releases/latest/download/Estante.apk) | Baixe no celular e toque para instalar |
-| **Windows (10/11)** | [![Baixe aqui](https://img.shields.io/badge/Baixe_aqui-EXE-0078D6?style=flat-square&logo=windows&logoColor=white)](https://github.com/JoseCarlos67/Estante/releases/latest/download/Estante-Mapa.exe) | Baixe e dê duplo clique — **não precisa instalar Python** *(se o Windows SmartScreen avisar na primeira execução, clique em "Mais informações → Executar assim mesmo")* |
+| **Android (8.0+)** | [![Baixe aqui](https://img.shields.io/badge/Baixe_aqui-APK-22C55E?style=flat-square&logo=android&logoColor=white)](https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante.apk) | Baixe no celular e toque para instalar |
+| **Windows (10/11)** | [![Baixe aqui](https://img.shields.io/badge/Baixe_aqui-EXE-0078D6?style=flat-square&logo=windows&logoColor=white)](https://github.com/jCarlos-netdev/Estante/releases/latest/download/Estante-Mapa.exe) | Baixe e dê duplo clique — **não precisa instalar Python** *(se o Windows SmartScreen avisar na primeira execução, clique em "Mais informações → Executar assim mesmo")* |
 | **Linux** | [![Código](https://img.shields.io/badge/Ver_pasta-desktop/-4F46E5?style=flat-square&logo=linux&logoColor=white)](desktop/) | Execute `./desktop/estante-mapa` (ou `./desktop/install-desktop.sh` para adicionar ao menu) |
 
-*(Você também pode ver todas as versões e notas de lançamento na página de [**Releases**](https://github.com/JoseCarlos67/Estante/releases).)*
+*(Você também pode ver todas as versões e notas de lançamento na página de [**Releases**](https://github.com/jCarlos-netdev/Estante/releases).)*
 
 ---
 
@@ -128,17 +129,19 @@ O projeto inclui um aplicativo desktop para **Linux e Windows** em [desktop/](de
     powershell -ExecutionPolicy Bypass -File .\desktop\install-windows.ps1
     ```
 
-Inclui ícone próprio (`.svg`, `.png` e `.ico`), **Desfazer / Refazer (`Ctrl+Z` / `Ctrl+Y`)**, **sincronização automática bidirecional com o Google Drive** (mesmo arquivo `estante-backup.json` do Android, com seletor de livros da sua estante e salvamento automático a cada 3s), a mesma física de repulsão do Android, os 10 grupos padrão + grupos personalizados por livro, exportação em **JSON** e **PNG**, além de envio em 1 clique direto para a pasta **Downloads** do celular conectado via USB (`ADB`).
+Inclui ícone próprio (`.svg`, `.png` e `.ico`), **identidade visual editorial alinhada ao Android** (monograma `e.`, tipografia serifada e **4 paletas** — *Terracota*, *Esmeralda*, *Ametista* e *E-Ink* — nos modos Claro e Escuro), **curvas Bézier suaves** (com linhas tracejadas em conflitos), **Modo Foco**, nós em 2 linhas, **auto-organização hierárquica BFS** + física de repulsão em tempo real, botão **`⇄`** para inverter direção de relações, **Desfazer / Refazer (`Ctrl+Z` / `Ctrl+Y`)**, **importação flexível de JSON** (aceita tanto mapas individuais `mapa-*.json` quanto o backup completo `estante-backup-*.json` com **seletor editorial de obras e busca no topo**), **sincronização automática bidirecional com o Google Drive** (mesmo arquivo `estante-backup.json` do Android, com filtro de *tombstones*, séries/volumes e salvamento automático a cada 3s), exportação em **JSON** e **PNG editorial**, além de envio em 1 clique direto para a pasta **Downloads** do celular conectado via USB (`ADB`).
 
 ---
 
 ## Tecnologias Utilizadas
 
-- **Linguagem & UI**: Kotlin 2.0, Jetpack Compose, Material 3 (`Icons.Rounded`), Navigation Compose
+- **Linguagem & UI**: Kotlin 2.0, Jetpack Compose, Material 3 (`Icons.Rounded`), Navigation Compose, AppWidget
+- **Arquitetura & Estado**: `ViewModel` + `StateFlow` (`UiState`), delegates de repositório por domínio
 - **Persistência local**: Room (SQLite com migrações `v1 → v2 → v3 → v4 → v5 → v6`), DataStore Preferences
 - **Câmera & Código de barras**: CameraX + Google ML Kit Barcode Scanning
 - **Rede & Imagens**: OkHttp (pool HTTP compartilhado), Kotlinx Serialization, Coil (cache offline persistente)
-- **Nuvem**: Google Play Services Auth (`AuthorizationClient`) + Google Drive REST API v3
+- **Nuvem & Desktop**: Google Play Services Auth (`AuthorizationClient`), Google Drive REST API v3, GTK 4 + WebKit 6 (Linux), PyWebView / PyInstaller (Windows)
+- **Qualidade & CI**: testes unitários (JUnit) e automação no GitHub Actions (`.github/workflows/ci.yml` e `release.yml`)
 
 ---
 
@@ -164,8 +167,8 @@ Inclui ícone próprio (`.svg`, `.png` e `.ico`), **Desfazer / Refazer (`Ctrl+Z`
 ### Publicando Novas Versões (GitHub Releases)
 O repositório conta com um workflow automático em [`.github/workflows/release.yml`](.github/workflows/release.yml) que **só executa ao criar uma tag `v*`** (ou manualmente em *Actions → Run workflow*). Ele compila em paralelo o **`Estante.apk`** (Android) e o **`Estante-Mapa.exe`** (Windows) e publica os dois na página de Releases:
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag -a v1.3.2 -m "Estante v1.3.2"
+git push origin v1.3.2
 ```
 *(Opcional: cadastre os secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` e `KEY_PASSWORD` em **Settings → Secrets → Actions** para assinar o APK do CI com sua keystore própria.)*
 
@@ -183,24 +186,26 @@ Para habilitar o backup na nuvem em uma nova assinatura/projeto:
 ```text
 app/src/main/java/com/carlos/estante/
 ├── data/
-│   ├── backup/        # BackupManager (JSON + merge), SkoobCsvImporter (CSV import/export),
+│   ├── backup/        # BackupManager (JSON + merge + diff semântico), SkoobCsvImporter (CSV),
 │   │                  # GoogleDriveBackupClient e AutoDriveBackupCoordinator
 │   ├── local/         # Entidades Room, BookDao, CharacterDao, EstanteDatabase (v6) e UserPreferencesRepository
 │   ├── remote/        # BookLookupService (BrasilAPI, Open Library, Google Books)
-│   └── repository/    # BookRepository
+│   └── repository/    # BookRepository + delegates (CharacterMapRepositoryDelegate,
+│                      # BookBackupSyncDelegate e BookEnrichmentService)
 ├── domain/            # BookDuplicateMatcher, StatusTransitionHelper e StatsCalculator
 ├── widget/            # EstanteReadingWidgetProvider (Widget "Lendo agora" na tela inicial)
 └── ui/
-    ├── characters/    # CharacterMapScreen, CharacterGraphPhysics e CharacterMapPngRenderer
+    ├── characters/    # CharacterMapViewModel, CharacterMapScreen, Canvas, Inspector, Dialogs,
+    │                  # ListView, CharacterGraphPhysics e CharacterMapPngRenderer
     ├── components/    # BookCover, EditorialCard, ProgressNoteBottomSheet, StarRatingBar e badges
-    ├── detail/        # BookDetailScreen (progresso, notas, tags, empréstimos e releituras)
-    ├── library/       # LibraryScreen (Lista, Grade, ordenação, filtros) e Bookshelf3D
+    ├── detail/        # BookDetailViewModel, BookDetailScreen, Sections e Dialogs
+    ├── library/       # LibraryViewModel, LibraryScreen, Components, Dialogs e Bookshelf3D
     ├── manual/        # ManualBookScreen (cadastro/edição + galeria)
     ├── scanner/       # BarcodeScannerScreen (CameraX + ML Kit)
-    ├── search/        # SearchBookScreen
-    ├── settings/      # SettingsScreen (temas, paletas, ícones, Google Drive, CSV e backup JSON)
+    ├── search/        # SearchBookViewModel e SearchBookScreen
+    ├── settings/      # SettingsScreen, SettingsAppearanceSection e SettingsBackupCards
     ├── share/         # PostGeneratorScreen, PostImageRenderer e WrappedImageRenderer
-    ├── stats/         # StatsScreen (meta anual, estatísticas, retrospectiva e atividade recente)
+    ├── stats/         # StatsViewModel e StatsScreen (meta anual, estatísticas e retrospectiva)
     └── theme/         # EstanteTheme (Terracota, Esmeralda, Ametista, E-Ink) e AppIconManager (3 estilos × 4 temas)
 
 desktop/
@@ -212,7 +217,8 @@ desktop/
 ├── install-desktop.sh       # Instalador de atalho + ícone no Linux
 ├── install-windows.ps1      # Instalador de atalhos + ícone (.ico) no Windows
 ├── icons/                   # Ícones próprios (.svg, .png, .ico)
-└── ui/                      # Interface interativa do editor de grafos (HTML/CSS/JS)
+└── ui/                      # Interface modular do editor (index.html, style.css, state.js,
+                             # physics.js, canvas.js, drive.js, ui_panels.js e app.js)
 ```
 
 ---
