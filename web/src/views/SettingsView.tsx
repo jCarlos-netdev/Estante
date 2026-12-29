@@ -418,7 +418,7 @@ export function SettingsView({
             </li>
           </ol>
           <p class="settings-sub">
-            Estante PWA v1.3.1 · IndexedDB{" "}
+            Estante PWA v1.3.2 · IndexedDB{" "}
             <strong>{isStoragePersisted ? "Persistente ✓" : "Ativo"}</strong>
           </p>
         </section>
