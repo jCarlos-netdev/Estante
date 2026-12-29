@@ -1,7 +1,10 @@
 import { render } from "preact";
 import { registerSW } from "virtual:pwa-register";
 import "./styles/tokens.css";
-import "./styles/app.css";
+import "./styles/base.css";
+import "./styles/library.css";
+import "./styles/detail.css";
+import "./styles/views.css";
 import { App } from "./App";
 
 registerSW({ immediate: true });

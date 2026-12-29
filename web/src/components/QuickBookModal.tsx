@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import {
   BOOK_FORMAT_LABELS,
   BookFormat,
@@ -8,12 +8,15 @@ import {
   createEmptyBook,
   todayEpochDay,
 } from "../models/types";
+import { resizeCoverFileToDataUrl } from "../data/imageResizer";
+import { BookCover } from "./BookCover";
 
 interface QuickBookModalProps {
   initialBook?: LocalBook | null;
   onClose: () => void;
   onSave: (book: LocalBook) => void;
   onDelete?: (book: LocalBook) => void;
+  onRequestConfirm?: (title: string, message: string, confirmLabel: string, danger: boolean, onConfirm: () => void) => void;
 }
 
 const FORMATS: BookFormat[] = ["PHYSICAL", "KINDLE", "MOBILE", "AUDIOBOOK"];
@@ -24,6 +27,7 @@ export function QuickBookModal({
   onClose,
   onSave,
   onDelete,
+  onRequestConfirm,
 }: QuickBookModalProps) {
   const isEditing = Boolean(initialBook);
   const [title, setTitle] = useState(initialBook?.title || "");
@@ -43,6 +47,9 @@ export function QuickBookModal({
     initialBook?.seriesOrder ? String(initialBook.seriesOrder) : ""
   );
   const [coverUrl, setCoverUrl] = useState(initialBook?.coverUrl || "");
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const [ratingStr, setRatingStr] = useState(
     initialBook?.halfStarRating
       ? String(initialBook.halfStarRating)
@@ -290,13 +297,78 @@ export function QuickBookModal({
           </div>
 
           <div class="field full">
-            <label for="bkCover">URL da capa (opcional)</label>
+            <label>Capa do livro (galeria ou URL)</label>
+            <div class="cover-picker-row">
+              <BookCover coverUrl={coverUrl || null} title={title || "Capa"} size="list" />
+              <div class="cover-picker-controls">
+                <div class="action-stack">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    disabled={coverBusy}
+                    onClick={() => {
+                      if (galleryInputRef.current) {
+                        galleryInputRef.current.value = "";
+                        galleryInputRef.current.click();
+                      }
+                    }}
+                  >
+                    {coverBusy ? "Processando..." : "Foto da galeria"}
+                  </button>
+                  {coverUrl && (
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      onClick={() => {
+                        setCoverUrl("");
+                        setCoverError(null);
+                      }}
+                    >
+                      Remover
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="bkCover"
+                  type="url"
+                  placeholder="Ou cole a URL da capa (https://...)"
+                  value={coverUrl.startsWith("data:") ? "" : coverUrl}
+                  onInput={(e) => {
+                    setCoverUrl((e.target as HTMLInputElement).value);
+                    setCoverError(null);
+                  }}
+                />
+                {coverUrl.startsWith("data:") && (
+                  <span class="settings-sub">Foto local otimizada salva offline ✓</span>
+                )}
+                {coverError && (
+                  <span class="settings-sub" style={{ color: "var(--danger)" }}>
+                    {coverError}
+                  </span>
+                )}
+              </div>
+            </div>
             <input
-              id="bkCover"
-              type="url"
-              placeholder="https://..."
-              value={coverUrl}
-              onInput={(e) => setCoverUrl((e.target as HTMLInputElement).value)}
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={async (e) => {
+                const file = (e.target as HTMLInputElement).files?.[0];
+                if (!file) return;
+                setCoverBusy(true);
+                setCoverError(null);
+                try {
+                  const resized = await resizeCoverFileToDataUrl(file);
+                  setCoverUrl(resized);
+                } catch (err) {
+                  setCoverError(
+                    err instanceof Error ? err.message : "Erro ao processar imagem da capa."
+                  );
+                } finally {
+                  setCoverBusy(false);
+                }
+              }}
             />
           </div>
 
@@ -359,7 +431,15 @@ export function QuickBookModal({
               type="button"
               class="btn btn-danger btn-sm"
               onClick={() => {
-                if (confirm(`Excluir "${initialBook.title}" da estante?`)) {
+                if (onRequestConfirm) {
+                  onRequestConfirm(
+                    "Excluir obra",
+                    `Tem certeza que deseja excluir "${initialBook.title}" da sua estante?`,
+                    "Excluir",
+                    true,
+                    () => onDelete(initialBook)
+                  );
+                } else {
                   onDelete(initialBook);
                 }
               }}

@@ -300,11 +300,17 @@
   }
 
   function computeBackupBookKey(b, fallbackIdx = 0) {
-    const isbn = String(b && b.isbn ? b.isbn : "").replace(/[^0-9A-Za-z]/g, "").toLowerCase();
-    if (isbn) return `isbn:${isbn}`;
+    const rawIsbn = String(b && b.isbn ? b.isbn : "")
+      .replace(/-/g, "")
+      .replace(/\s+/g, "")
+      .trim()
+      .toUpperCase();
+    if (rawIsbn.length === 10 || rawIsbn.length === 13) {
+      return `isbn:${rawIsbn}`;
+    }
     const title = String(b && b.title ? b.title : "").trim().toLowerCase();
     const authors = String(b && b.authors ? b.authors : "").trim().toLowerCase();
-    if (title || authors) return `ta:${title}|${authors}`;
+    if (title || authors) return `title:${title}|author:${authors}`;
     return `idx:${fallbackIdx}`;
   }
 
@@ -723,8 +729,7 @@
     renderSidebar();
   });
 
-  document.getElementById("btnNewMap").addEventListener("click", () => {
-    if (state.characters.length > 0 && !confirm("Limpar o mapa atual para começar um novo?")) return;
+  function resetMapState() {
     clearDriveSyncTimer();
     state.activeDriveBookKey = null;
     state.localBackupBooks = [];
@@ -743,6 +748,57 @@
     persistLocal(false);
     renderDriveUi();
     renderAll();
+  }
+
+  const confirmBackdrop = document.getElementById("confirmModalBackdrop");
+  const confirmTitleEl = document.getElementById("confirmModalTitle");
+  const confirmMessageEl = document.getElementById("confirmModalMessage");
+  const btnCloseConfirm = document.getElementById("btnCloseConfirmModal");
+  const btnCancelConfirm = document.getElementById("btnCancelConfirmModal");
+  const btnAcceptConfirm = document.getElementById("btnAcceptConfirmModal");
+  let pendingConfirmAction = null;
+
+  function openConfirmDialog(title, message, onConfirm) {
+    if (!confirmBackdrop) {
+      onConfirm();
+      return;
+    }
+    if (confirmTitleEl) confirmTitleEl.textContent = title;
+    if (confirmMessageEl) confirmMessageEl.textContent = message;
+    pendingConfirmAction = onConfirm;
+    confirmBackdrop.classList.remove("hidden");
+  }
+
+  function closeConfirmDialog() {
+    pendingConfirmAction = null;
+    if (confirmBackdrop) confirmBackdrop.classList.add("hidden");
+  }
+
+  if (btnCloseConfirm) btnCloseConfirm.addEventListener("click", closeConfirmDialog);
+  if (btnCancelConfirm) btnCancelConfirm.addEventListener("click", closeConfirmDialog);
+  if (confirmBackdrop) {
+    confirmBackdrop.addEventListener("click", (e) => {
+      if (e.target === confirmBackdrop) closeConfirmDialog();
+    });
+  }
+  if (btnAcceptConfirm) {
+    btnAcceptConfirm.addEventListener("click", () => {
+      const fn = pendingConfirmAction;
+      closeConfirmDialog();
+      if (fn) fn();
+    });
+  }
+
+  document.getElementById("btnNewMap").addEventListener("click", () => {
+    if (state.characters.length > 0) {
+      openConfirmDialog(
+        "Limpar mapa atual?",
+        "Os personagens e relações da tela serão limpos para começar um novo mapa.",
+        resetMapState
+      );
+      return;
+    }
+    resetMapState();
   });
 
   // Import / Export / ADB Push (Linux GTK4 + Windows pywebview + Local HTTP/Browser fallback)

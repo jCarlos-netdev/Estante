@@ -379,13 +379,12 @@ internal fun AboutAndUpdatesCard() {
                                 }
                                 isCheckingUpdate = false
                                 result.onSuccess { (latestTag, releaseUrl) ->
-                                    val cleanLatest = latestTag.removePrefix("v")
                                     val current = BuildConfig.VERSION_NAME
-                                    if (cleanLatest != current) {
+                                    if (com.carlos.estante.domain.StatusTransitionHelper.isNewerVersion(latestTag, current)) {
                                         updateStatusText = "Nova versão disponível: $latestTag"
                                         latestReleaseUrl = releaseUrl
                                     } else {
-                                        updateStatusText = "Você já está na versão mais recente ($latestTag)."
+                                        updateStatusText = "Você já está na versão mais recente (v$current)."
                                     }
                                 }.onFailure {
                                     updateStatusText = "Não foi possível verificar agora (sem conexão?)."

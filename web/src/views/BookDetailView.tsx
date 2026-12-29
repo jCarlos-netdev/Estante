@@ -45,6 +45,13 @@ interface BookDetailViewProps {
   onOpenCharacterMap: (book: LocalBook) => void;
   onOpenSharePost: (book: LocalBook) => void;
   onDelete: (book: LocalBook) => void;
+  onRequestConfirm: (
+    title: string,
+    message: string,
+    confirmLabel: string,
+    danger: boolean,
+    onConfirm: () => void
+  ) => void;
 }
 
 function formatDatePtBr(ts?: number | null): string {
@@ -72,6 +79,7 @@ export function BookDetailView({
   onOpenCharacterMap,
   onOpenSharePost,
   onDelete,
+  onRequestConfirm,
 }: BookDetailViewProps) {
   const [recordsTab, setRecordsTab] = useState<"history" | "notes">("history");
   const [showNewNoteBox, setShowNewNoteBox] = useState(false);
@@ -222,31 +230,38 @@ export function BookDetailView({
   };
 
   const handleStartReread = () => {
-    if (!confirm("Iniciar uma releitura? Seu histórico anterior será preservado.")) return;
-    const now = Date.now();
-    onUpdateBook(
-      {
-        ...book,
-        status: "READING",
-        currentPage: 0,
-        currentDurationMinutes: 0,
-        rereadCount: (book.rereadCount || 0) + 1,
-        startedAt: todayEpochDay(),
-        finishedAt: null,
-        updatedAt: now,
-        history: [
+    onRequestConfirm(
+      "Iniciar releitura",
+      "Seu histórico anterior e suas notas serão preservados e o progresso voltará para o início.",
+      "Iniciar releitura",
+      false,
+      () => {
+        const now = Date.now();
+        onUpdateBook(
           {
-            recordedAt: now,
-            pageNumber: isAudio ? null : 0,
-            durationMinutes: isAudio ? 0 : null,
-            percentage: 0,
-            note: `Releitura #${(book.rereadCount || 0) + 1} iniciada`,
-            entryType: "STARTED",
+            ...book,
+            status: "READING",
+            currentPage: 0,
+            currentDurationMinutes: 0,
+            rereadCount: (book.rereadCount || 0) + 1,
+            startedAt: todayEpochDay(),
+            finishedAt: null,
+            updatedAt: now,
+            history: [
+              {
+                recordedAt: now,
+                pageNumber: isAudio ? null : 0,
+                durationMinutes: isAudio ? 0 : null,
+                percentage: 0,
+                note: `Releitura #${(book.rereadCount || 0) + 1} iniciada`,
+                entryType: "STARTED",
+              },
+              ...(book.history || []),
+            ],
           },
-          ...(book.history || []),
-        ],
-      },
-      `Releitura #${(book.rereadCount || 0) + 1} iniciada!`
+          `Releitura #${(book.rereadCount || 0) + 1} iniciada!`
+        );
+      }
     );
   };
 
@@ -299,9 +314,15 @@ export function BookDetailView({
             type="button"
             class="icon-ghost-btn"
             aria-label="Excluir obra"
-            onClick={() => {
-              if (confirm(`Excluir "${book.title}" da estante?`)) onDelete(book);
-            }}
+            onClick={() =>
+              onRequestConfirm(
+                "Excluir obra",
+                `Tem certeza que deseja excluir "${book.title}" da sua estante?`,
+                "Excluir",
+                true,
+                () => onDelete(book)
+              )
+            }
           >
             <TrashIcon size={19} />
           </button>

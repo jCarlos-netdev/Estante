@@ -5,7 +5,9 @@ import com.carlos.estante.data.local.model.BookFormat
 import com.carlos.estante.data.local.model.HistoryEntryType
 import com.carlos.estante.data.local.model.ReadingStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -108,5 +110,15 @@ class StatusTransitionHelperTest {
         )
         assertEquals(1260, result.updatedBook.currentDurationMinutes)
         assertEquals(ReadingStatus.READ, result.updatedBook.status)
+    }
+
+    @Test
+    fun `isNewerVersion compares SemVer segments numerically`() {
+        assertTrue(StatusTransitionHelper.isNewerVersion("v1.3.2", "1.3.1"))
+        assertTrue(StatusTransitionHelper.isNewerVersion("v1.10.0", "1.9.9"))
+        assertTrue(StatusTransitionHelper.isNewerVersion("v2.0.0", "1.9.9"))
+        assertFalse(StatusTransitionHelper.isNewerVersion("v1.3.1", "1.3.1"))
+        assertFalse(StatusTransitionHelper.isNewerVersion("v1.3.1", "1.4.0-dev"))
+        assertFalse(StatusTransitionHelper.isNewerVersion("v1.2.9", "1.3.0"))
     }
 }

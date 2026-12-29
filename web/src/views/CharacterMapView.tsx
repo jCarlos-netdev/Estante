@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CharacterRole, LocalBook, RelationType } from "../models/types";
+import { LocalBook } from "../models/types";
 import {
   CUSTOM_PALETTE,
   CanvasTheme,
-  DEFAULT_ROLES,
   GraphEdge,
   GraphNode,
-  RELATION_TYPES,
   Viewport,
   applyDragRepulsion,
   backupToGraph,
@@ -24,15 +22,20 @@ import {
 } from "../data/characterGraphEngine";
 import { shareOrDownloadPng } from "../data/shareImageRenderer";
 import {
+  CharacterEdgeModal,
+  CharacterNodeModal,
+  ImportFromBookModal,
+} from "../components/CharacterMapModals";
+import {
   BackIcon,
   DownloadIcon,
   PlusIcon,
-  TrashIcon,
   UploadIcon,
 } from "../components/Icons";
 
 interface CharacterMapViewProps {
   book: LocalBook;
+  allBooks: LocalBook[];
   onBack: () => void;
   onSaveMap: (
     characters: LocalBook["characters"],
@@ -71,6 +74,7 @@ function slugify(s: string): string {
 
 export function CharacterMapView({
   book,
+  allBooks,
   onBack,
   onSaveMap,
   onToast,
@@ -90,12 +94,19 @@ export function CharacterMapView({
   const [connectFromId, setConnectFromId] = useState<number | null>(null);
   const [listQuery, setListQuery] = useState("");
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showImportMenu, setShowImportMenu] = useState(false);
+  const [showBookImportModal, setShowBookImportModal] = useState(false);
+
+  // Undo / Redo snapshot stack (up to 30 states)
+  const undoStackRef = useRef<string[]>([
+    JSON.stringify({ nodes: initial.nodes, edges: initial.edges }),
+  ]);
+  const redoStackRef = useRef<string[]>([]);
+  const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
 
   // Modals for adding/editing character or relation
   const [editingNode, setEditingNode] = useState<GraphNode | null>(null);
   const [editingEdge, setEditingEdge] = useState<GraphEdge | null>(null);
-  const [newGroupName, setNewGroupName] = useState("");
-  const [newGroupColor, setNewGroupColor] = useState(CUSTOM_PALETTE[0]);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -107,11 +118,175 @@ export function CharacterMapView({
   nodesRef.current = nodes;
   edgesRef.current = edges;
 
-  const persistGraph = (nextNodes: GraphNode[], nextEdges: GraphEdge[], toastMsg?: string) => {
+  const syncHistoryMeta = () => {
+    setHistoryMeta({
+      canUndo: undoStackRef.current.length > 1,
+      canRedo: redoStackRef.current.length > 0,
+    });
+  };
+
+  const persistGraph = (
+    nextNodes: GraphNode[],
+    nextEdges: GraphEdge[],
+    toastMsg?: string,
+    recordUndo = true
+  ) => {
+    if (recordUndo) {
+      const snap = JSON.stringify({ nodes: nextNodes, edges: nextEdges });
+      const stack = undoStackRef.current;
+      if (stack[stack.length - 1] !== snap) {
+        stack.push(snap);
+        if (stack.length > 30) stack.shift();
+        redoStackRef.current = [];
+        syncHistoryMeta();
+      }
+    }
     setNodes(nextNodes);
     setEdges(nextEdges);
     const { characters, characterRelations } = graphToBackup(nextNodes, nextEdges);
     onSaveMap(characters, characterRelations, toastMsg);
+  };
+
+  const handleUndo = () => {
+    const stack = undoStackRef.current;
+    if (stack.length <= 1) return;
+    const current = stack.pop()!;
+    redoStackRef.current.push(current);
+    const prev = JSON.parse(stack[stack.length - 1]) as {
+      nodes: GraphNode[];
+      edges: GraphEdge[];
+    };
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    persistGraph(prev.nodes, prev.edges, "Alteração desfeita.", false);
+    syncHistoryMeta();
+  };
+
+  const handleRedo = () => {
+    if (redoStackRef.current.length === 0) return;
+    const nextSnap = redoStackRef.current.pop()!;
+    undoStackRef.current.push(nextSnap);
+    const next = JSON.parse(nextSnap) as { nodes: GraphNode[]; edges: GraphEdge[] };
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    persistGraph(next.nodes, next.edges, "Alteração refeita.", false);
+    syncHistoryMeta();
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const importableBooks = useMemo(
+    () =>
+      allBooks
+        .filter((b) => b.id !== book.id && (b.characters || []).length > 0)
+        .sort((a, b) => {
+          const sameSeriesA =
+            book.seriesName &&
+            a.seriesName &&
+            book.seriesName.trim().toLowerCase() === a.seriesName.trim().toLowerCase()
+              ? 0
+              : 1;
+          const sameSeriesB =
+            book.seriesName &&
+            b.seriesName &&
+            book.seriesName.trim().toLowerCase() === b.seriesName.trim().toLowerCase()
+              ? 0
+              : 1;
+          if (sameSeriesA !== sameSeriesB) return sameSeriesA - sameSeriesB;
+          return (b.characters || []).length - (a.characters || []).length;
+        }),
+    [allBooks, book.id, book.seriesName]
+  );
+
+  const handleImportFromBook = (sourceBook: LocalBook) => {
+    const idByNorm = new Map<string, number>();
+    const mergedNodes = [...nodes];
+    for (const n of mergedNodes) {
+      idByNorm.set(n.name.trim().toLowerCase(), n.id);
+    }
+
+    const now = Date.now();
+    let addedChars = 0;
+    for (const ch of sourceBook.characters || []) {
+      const clean = ch.name.trim();
+      if (!clean) continue;
+      const norm = clean.toLowerCase();
+      if (idByNorm.has(norm)) continue;
+      const pos = computeSpawnPosition(mergedNodes);
+      const id = nextIdRef.current++;
+      idByNorm.set(norm, id);
+      mergedNodes.push({
+        id,
+        name: clean,
+        alias: ch.alias || "",
+        description: ch.description || "",
+        role: ch.role || "SUPPORTING",
+        customGroup: ch.customGroup || null,
+        customColorHex: ch.customColorHex || null,
+        posX: pos.x,
+        posY: pos.y,
+        createdAt: now,
+        updatedAt: now,
+      });
+      addedChars++;
+    }
+
+    const existingEdgeKeys = new Set(
+      edges.map((e) => `${e.fromId}|${e.toId}|${e.label.trim().toLowerCase()}`)
+    );
+    const mergedEdges = [...edges];
+    let addedRels = 0;
+    for (const rel of sourceBook.characterRelations || []) {
+      const fromId = idByNorm.get(rel.fromName.trim().toLowerCase());
+      const toId = idByNorm.get(rel.toName.trim().toLowerCase());
+      if (!fromId || !toId || fromId === toId) continue;
+      const lbl = rel.label.trim() || relTypeInfo(rel.relationType).label;
+      const key = `${fromId}|${toId}|${lbl.toLowerCase()}`;
+      if (existingEdgeKeys.has(key)) continue;
+      existingEdgeKeys.add(key);
+      mergedEdges.push({
+        id: nextIdRef.current++,
+        fromId,
+        toId,
+        label: lbl,
+        relationType: rel.relationType || "NEUTRAL",
+        isDirected: Boolean(rel.isDirected),
+        createdAt: now,
+      });
+      addedRels++;
+    }
+
+    setShowBookImportModal(false);
+    if (addedChars === 0 && addedRels === 0) {
+      onToast(`Todos os personagens de "${sourceBook.title}" já existem neste mapa.`);
+      return;
+    }
+
+    const finalNodes =
+      nodes.length === 0 && mergedNodes.length > 1
+        ? computeHierarchicalLayout(mergedNodes, mergedEdges)
+        : mergedNodes;
+    persistGraph(
+      finalNodes,
+      mergedEdges,
+      `Importado de "${sourceBook.title}": +${addedChars} personagens e +${addedRels} relações.`
+    );
+    requestAnimationFrame(() => fitView(finalNodes));
   };
 
   const redraw = () => {
@@ -510,13 +685,11 @@ export function CharacterMapView({
           <button
             type="button"
             class="icon-circle-btn"
-            aria-label="Importar mapa JSON"
-            title="Importar JSON"
+            aria-label="Importar personagens"
+            title="Importar JSON ou de outro livro"
             onClick={() => {
-              if (importInputRef.current) {
-                importInputRef.current.value = "";
-                importInputRef.current.click();
-              }
+              setShowExportMenu(false);
+              setShowImportMenu((v) => !v);
             }}
           >
             <UploadIcon size={17} />
@@ -526,7 +699,10 @@ export function CharacterMapView({
             class="icon-circle-btn"
             aria-label="Exportar mapa"
             title="Exportar JSON / PNG"
-            onClick={() => setShowExportMenu((v) => !v)}
+            onClick={() => {
+              setShowImportMenu(false);
+              setShowExportMenu((v) => !v);
+            }}
           >
             <DownloadIcon size={17} />
           </button>
@@ -539,6 +715,32 @@ export function CharacterMapView({
           >
             ✦
           </button>
+
+          {showImportMenu && (
+            <div class="floating-popover">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportMenu(false);
+                  if (importInputRef.current) {
+                    importInputRef.current.value = "";
+                    importInputRef.current.click();
+                  }
+                }}
+              >
+                Importar arquivo JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowImportMenu(false);
+                  setShowBookImportModal(true);
+                }}
+              >
+                Importar de outro livro ({importableBooks.length})
+              </button>
+            </div>
+          )}
 
           {showExportMenu && (
             <div class="floating-popover">
@@ -664,15 +866,37 @@ export function CharacterMapView({
             {/* Floating circular controls inside framed canvas (matching mapa-personagens.png) */}
             {!selectedNode && (
               <>
-                <button
-                  type="button"
-                  class="canvas-fab fab-left"
-                  onClick={() => fitView()}
-                  aria-label="Centralizar mapa"
-                  title="Centralizar"
-                >
-                  ⛶
-                </button>
+                <div class="canvas-fab-group-left">
+                  <button
+                    type="button"
+                    class="canvas-fab"
+                    onClick={() => fitView()}
+                    aria-label="Centralizar mapa"
+                    title="Centralizar"
+                  >
+                    ⛶
+                  </button>
+                  <button
+                    type="button"
+                    class="canvas-fab canvas-fab-sm"
+                    disabled={!historyMeta.canUndo}
+                    onClick={handleUndo}
+                    aria-label="Desfazer"
+                    title="Desfazer (Ctrl+Z)"
+                  >
+                    ↶
+                  </button>
+                  <button
+                    type="button"
+                    class="canvas-fab canvas-fab-sm"
+                    disabled={!historyMeta.canRedo}
+                    onClick={handleRedo}
+                    aria-label="Refazer"
+                    title="Refazer (Ctrl+Y)"
+                  >
+                    ↷
+                  </button>
+                </div>
                 <div class="canvas-fab-group-right">
                   {nodes.length >= 2 && (
                     <button
@@ -788,334 +1012,35 @@ export function CharacterMapView({
         </div>
       )}
 
-      {/* Character Editor Sheet */}
-      {editingNode && (
-        <div
-          class="sheet-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditingNode(null);
-          }}
-        >
-          <form
-            class="sheet-card"
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSaveNode(editingNode);
-            }}
-          >
-            <div class="sheet-header">
-              <h3>{nodes.some((n) => n.id === editingNode.id) ? "Editar personagem" : "Novo personagem"}</h3>
-              <button
-                type="button"
-                class="icon-circle-btn"
-                onClick={() => setEditingNode(null)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div class="field">
-              <label for="chName">Nome *</label>
-              <input
-                id="chName"
-                required
-                placeholder="Ex.: Sofia Amundsen"
-                value={editingNode.name}
-                onInput={(e) =>
-                  setEditingNode({ ...editingNode, name: (e.target as HTMLInputElement).value })
-                }
-                autoFocus
-              />
-            </div>
-
-            <div class="field">
-              <label for="chAlias">Apelido ou título</label>
-              <input
-                id="chAlias"
-                placeholder="Ex.: 14 anos"
-                value={editingNode.alias}
-                onInput={(e) =>
-                  setEditingNode({ ...editingNode, alias: (e.target as HTMLInputElement).value })
-                }
-              />
-            </div>
-
-            <div class="field">
-              <label>Papel / Grupo padrão</label>
-              <div class="tag-wrap">
-                {DEFAULT_ROLES.map((r) => {
-                  const sel = !editingNode.customGroup && editingNode.role === r.key;
-                  return (
-                    <button
-                      key={r.key}
-                      type="button"
-                      class={`format-chip${sel ? " active" : ""}`}
-                      onClick={() =>
-                        setEditingNode({
-                          ...editingNode,
-                          role: r.key as CharacterRole,
-                          customGroup: null,
-                          customColorHex: null,
-                        })
-                      }
-                    >
-                      <span
-                        class="palette-swatch"
-                        style={{ width: "8px", height: "8px", background: r.color }}
-                      />
-                      <span>{r.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div class="field">
-              <label>Grupo personalizado</label>
-              {customGroups.length > 0 && (
-                <div class="tag-wrap" style={{ marginBottom: "6px" }}>
-                  {customGroups.map((g) => (
-                    <button
-                      key={g.name}
-                      type="button"
-                      class={`format-chip${editingNode.customGroup === g.name ? " active" : ""}`}
-                      onClick={() =>
-                        setEditingNode({
-                          ...editingNode,
-                          customGroup: g.name,
-                          customColorHex: g.color,
-                        })
-                      }
-                    >
-                      <span
-                        class="palette-swatch"
-                        style={{ width: "8px", height: "8px", background: g.color }}
-                      />
-                      <span>{g.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div class="inline-edit-row">
-                <input
-                  placeholder="Criar grupo (ex.: Pré-Socráticos)"
-                  value={newGroupName}
-                  onInput={(e) => setNewGroupName((e.target as HTMLInputElement).value)}
-                />
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    if (!newGroupName.trim()) return;
-                    setEditingNode({
-                      ...editingNode,
-                      customGroup: newGroupName.trim(),
-                      customColorHex: newGroupColor,
-                    });
-                    setNewGroupName("");
-                  }}
-                >
-                  Aplicar
-                </button>
-              </div>
-              <div class="tag-wrap" style={{ marginTop: "6px" }}>
-                {CUSTOM_PALETTE.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    class="palette-swatch"
-                    style={{
-                      background: hex,
-                      cursor: "pointer",
-                      border:
-                        newGroupColor === hex ? "2px solid var(--text)" : "2px solid transparent",
-                    }}
-                    onClick={() => setNewGroupColor(hex)}
-                    aria-label={`Cor ${hex}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="chDesc">Descrição e anotações</label>
-              <textarea
-                id="chDesc"
-                rows={3}
-                placeholder="Detalhes sobre o personagem..."
-                value={editingNode.description}
-                onInput={(e) =>
-                  setEditingNode({
-                    ...editingNode,
-                    description: (e.target as HTMLTextAreaElement).value,
-                  })
-                }
-              />
-            </div>
-
-            <div class="sheet-footer">
-              {nodes.some((n) => n.id === editingNode.id) ? (
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  onClick={() => handleDeleteNode(editingNode.id)}
-                >
-                  <TrashIcon size={14} />
-                  <span>Excluir</span>
-                </button>
-              ) : (
-                <span />
-              )}
-              <button type="submit" class="btn btn-primary">
-                Salvar personagem
-              </button>
-            </div>
-          </form>
-        </div>
+      {showBookImportModal && (
+        <ImportFromBookModal
+          books={importableBooks}
+          onClose={() => setShowBookImportModal(false)}
+          onImport={handleImportFromBook}
+        />
       )}
 
-      {/* Relation Editor Sheet (with ⇄ swap button) */}
+      {editingNode && (
+        <CharacterNodeModal
+          node={editingNode}
+          isExisting={nodes.some((n) => n.id === editingNode.id)}
+          customGroups={customGroups}
+          onChange={setEditingNode}
+          onClose={() => setEditingNode(null)}
+          onSave={handleSaveNode}
+          onDelete={handleDeleteNode}
+        />
+      )}
+
       {editingEdge && (
-        <div
-          class="sheet-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditingEdge(null);
-          }}
-        >
-          <form
-            class="sheet-card"
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSaveEdge(editingEdge);
-            }}
-          >
-            <div class="sheet-header">
-              <h3>Editar relação</h3>
-              <button
-                type="button"
-                class="icon-circle-btn"
-                onClick={() => setEditingEdge(null)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div class="rel-swap-grid">
-              <div class="field">
-                <label>De</label>
-                <select
-                  value={String(editingEdge.fromId)}
-                  onChange={(e) =>
-                    setEditingEdge({
-                      ...editingEdge,
-                      fromId: Number((e.target as HTMLSelectElement).value),
-                    })
-                  }
-                >
-                  {nodes.map((n) => (
-                    <option key={n.id} value={String(n.id)}>
-                      {n.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button
-                type="button"
-                class="icon-circle-btn"
-                title="Inverter direção"
-                aria-label="Inverter direção"
-                onClick={() =>
-                  setEditingEdge({
-                    ...editingEdge,
-                    fromId: editingEdge.toId,
-                    toId: editingEdge.fromId,
-                  })
-                }
-              >
-                ⇄
-              </button>
-              <div class="field">
-                <label>Para</label>
-                <select
-                  value={String(editingEdge.toId)}
-                  onChange={(e) =>
-                    setEditingEdge({
-                      ...editingEdge,
-                      toId: Number((e.target as HTMLSelectElement).value),
-                    })
-                  }
-                >
-                  {nodes.map((n) => (
-                    <option key={n.id} value={String(n.id)}>
-                      {n.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="relLbl">Rótulo da relação</label>
-              <input
-                id="relLbl"
-                value={editingEdge.label}
-                placeholder="Ex.: visões opostas, mentor de..."
-                onInput={(e) =>
-                  setEditingEdge({ ...editingEdge, label: (e.target as HTMLInputElement).value })
-                }
-              />
-            </div>
-
-            <div class="field">
-              <label>Tipo / cor da linha</label>
-              <div class="tag-wrap">
-                {RELATION_TYPES.map((t) => (
-                  <button
-                    key={t.key}
-                    type="button"
-                    class={`format-chip${editingEdge.relationType === t.key ? " active" : ""}`}
-                    onClick={() =>
-                      setEditingEdge({ ...editingEdge, relationType: t.key as RelationType })
-                    }
-                  >
-                    <span
-                      class="palette-swatch"
-                      style={{ width: "8px", height: "8px", background: t.color }}
-                    />
-                    <span>{t.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label class="check-pill">
-              <input
-                type="checkbox"
-                checked={editingEdge.isDirected}
-                onChange={(e) =>
-                  setEditingEdge({
-                    ...editingEdge,
-                    isDirected: (e.target as HTMLInputElement).checked,
-                  })
-                }
-              />
-              <span>Relação direcionada (A → B)</span>
-            </label>
-
-            <div class="sheet-footer">
-              <button
-                type="button"
-                class="btn btn-danger btn-sm"
-                onClick={() => handleDeleteEdge(editingEdge.id)}
-              >
-                Remover relação
-              </button>
-              <button type="submit" class="btn btn-primary">
-                Salvar relação
-              </button>
-            </div>
-          </form>
-        </div>
+        <CharacterEdgeModal
+          edge={editingEdge}
+          nodes={nodes}
+          onChange={setEditingEdge}
+          onClose={() => setEditingEdge(null)}
+          onSave={handleSaveEdge}
+          onDelete={handleDeleteEdge}
+        />
       )}
     </div>
   );

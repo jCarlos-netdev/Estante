@@ -177,4 +177,29 @@ object StatusTransitionHelper {
             (cleaned[9].isDigit() || cleaned[9] == 'X')
         return if (isIsbn13 || isIsbn10) cleaned else null
     }
+
+    /**
+     * Compares SemVer-style strings (e.g. "v1.3.2" vs "1.3.1") numerically so local/newer
+     * builds never trigger false update banners against an older GitHub Release.
+     */
+    fun isNewerVersion(latestTag: String, currentVersion: String): Boolean {
+        fun parseParts(raw: String): List<Int> = raw
+            .trim()
+            .removePrefix("v")
+            .removePrefix("V")
+            .substringBefore('-')
+            .substringBefore('+')
+            .split('.')
+            .map { it.toIntOrNull() ?: 0 }
+
+        val latest = parseParts(latestTag)
+        val current = parseParts(currentVersion)
+        val maxLen = maxOf(latest.size, current.size)
+        for (i in 0 until maxLen) {
+            val l = latest.getOrElse(i) { 0 }
+            val c = current.getOrElse(i) { 0 }
+            if (l != c) return l > c
+        }
+        return false
+    }
 }

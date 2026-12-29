@@ -84,14 +84,24 @@ class EstanteApplication : Application(), ImageLoaderFactory {
                 }
             }
         }
-        // Quietly backfill missing covers and page counts once per app process start
+        // Quietly backfill missing covers and page counts with a 7-day per-book cooldown
+        // so rare/unlisted editions aren't re-queried on every app startup
         applicationScope.launch {
             runCatching {
+                val cooldownPrefs = getSharedPreferences("estante_enrichment_cooldown", MODE_PRIVATE)
+                val now = System.currentTimeMillis()
+                val cooldownMillis = 7L * 24 * 60 * 60 * 1000
                 val savedBooks = bookRepository.observeAllBooks().first()
                 val needsEnrichment = savedBooks.filter { book ->
-                    book.coverUrl.isNullOrBlank() || (!book.isAudiobook && book.totalPages <= 0)
+                    val missingMeta = book.coverUrl.isNullOrBlank() || (!book.isAudiobook && book.totalPages <= 0)
+                    if (!missingMeta) return@filter false
+                    val lastAttempt = cooldownPrefs.getLong("book_${book.id}", 0L)
+                    (now - lastAttempt) >= cooldownMillis
                 }
                 if (needsEnrichment.isNotEmpty()) {
+                    val editor = cooldownPrefs.edit()
+                    needsEnrichment.forEach { editor.putLong("book_${it.id}", now) }
+                    editor.apply()
                     bookRepository.enrichImportedBooks(
                         bookIds = needsEnrichment.map { it.id },
                         lookupService = bookLookupService

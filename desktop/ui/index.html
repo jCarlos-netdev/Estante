@@ -294,6 +294,21 @@
     </div>
   </div>
 
+  <!-- Editorial Confirm Modal (replaces native window.confirm) -->
+  <div id="confirmModalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:400px">
+      <div class="panel-header">
+        <h3 id="confirmModalTitle">Confirmar</h3>
+        <button id="btnCloseConfirmModal" class="btn btn-icon">✕</button>
+      </div>
+      <p id="confirmModalMessage" class="muted"></p>
+      <div class="drive-actions-row" style="justify-content:flex-end">
+        <button id="btnCancelConfirmModal" class="btn btn-ghost">Cancelar</button>
+        <button id="btnAcceptConfirmModal" class="btn btn-danger">Limpar mapa</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Hidden file inputs fallback when running in local HTTP / browser mode -->
   <input id="browserFileInput" type="file" accept=".json,.JSON,application/json,text/json,text/plain" style="display:none" />
   <input id="browserSecretInput" type="file" accept=".json,.JSON,application/json,text/json" style="display:none" />

@@ -46,6 +46,7 @@ import { ProgressSheet } from "./components/ProgressSheet";
 import { QuickBookModal } from "./components/QuickBookModal";
 import { IsbnScannerModal } from "./components/IsbnScannerModal";
 import { SharePostModal } from "./components/SharePostModal";
+import { ConfirmDialog, ConfirmDialogState } from "./components/ConfirmDialog";
 import {
   BarcodeIcon,
   BookshelfIcon,
@@ -131,12 +132,62 @@ export function App() {
     | null
   >(null);
   const [toast, setToast] = useState<{ msg: string; error: boolean } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const toastTimer = useRef<number | null>(null);
   const autoSyncTimer = useRef<number | null>(null);
   const booksRef = useRef<LocalBook[]>(books);
   const settingsRef = useRef<AppSettings>(settings);
+  const screenRef = useRef<Screen>(screen);
   booksRef.current = books;
   settingsRef.current = settings;
+  screenRef.current = screen;
+
+  const navigateTo = (next: Screen, replace = false) => {
+    setScreen(next);
+    try {
+      if (replace) {
+        window.history.replaceState({ estanteScreen: next }, "");
+      } else {
+        window.history.pushState({ estanteScreen: next }, "");
+      }
+    } catch {
+      // Ignore history API errors in restricted contexts
+    }
+  };
+
+  const navigateBack = (fallback: Screen = { name: "library" }) => {
+    if (window.history.state && (window.history.state as { estanteScreen?: Screen }).estanteScreen) {
+      window.history.back();
+      return;
+    }
+    navigateTo(fallback, true);
+  };
+
+  const requestConfirm = (
+    title: string,
+    message: string,
+    confirmLabel: string,
+    danger: boolean,
+    onConfirm: () => void
+  ) => {
+    setConfirmDialog({ title, message, confirmLabel, danger, onConfirm });
+  };
+
+  useEffect(() => {
+    try {
+      if (!window.history.state?.estanteScreen) {
+        window.history.replaceState({ estanteScreen: screenRef.current }, "");
+      }
+    } catch {
+      // Ignore
+    }
+    const onPopState = (e: PopStateEvent) => {
+      const next = (e.state as { estanteScreen?: Screen } | null)?.estanteScreen;
+      setScreen(next || { name: "library" });
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   const showToast = (msg: string, error = false) => {
     setToast({ msg, error });
@@ -359,7 +410,7 @@ export function App() {
     setBooks((prev) => prev.filter((b) => b.id !== book.id));
     setModalBook(undefined);
     if (screen.name === "detail" && screen.bookId === book.id) {
-      setScreen({ name: "library" });
+      navigateTo({ name: "library" }, true);
     }
     scheduleAutoDriveSync();
     showToast(`"${book.title}" removido.`);
@@ -396,7 +447,7 @@ export function App() {
         await saveSettings(nextSettings);
         setBooks(nextBooks);
         setSettings(nextSettings);
-        setScreen({ name: "library" });
+        navigateTo({ name: "library" }, true);
         showToast(`Backup restaurado: ${nextBooks.length} livros.`);
       } else {
         const localBackup = buildBackup(books, settings.annualReadingGoal, settings.deletedBooks);
@@ -411,7 +462,7 @@ export function App() {
         await saveSettings(nextSettings);
         setBooks(nextBooks);
         setSettings(nextSettings);
-        setScreen({ name: "library" });
+        navigateTo({ name: "library" }, true);
         showToast(
           `Mesclado: ${merged.totalBooks} livros (${merged.addedFromRemoteCount} novos, ${merged.updatedFromRemoteCount} atualizados).`
         );
@@ -439,7 +490,7 @@ export function App() {
       const combined = [...newOnes, ...books].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       await replaceAllBooks(combined);
       setBooks(combined);
-      setScreen({ name: "library" });
+      navigateTo({ name: "library" }, true);
       showToast(`CSV importado: ${newOnes.length} novos livros adicionados.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Erro ao importar CSV.", true);
@@ -512,7 +563,7 @@ export function App() {
             <button
               type="button"
               class="icon-circle-btn"
-              onClick={() => setScreen({ name: "settings" })}
+              onClick={() => navigateTo({ name: "settings" })}
               aria-label="Configurações"
               title="Configurações"
             >
@@ -534,7 +585,7 @@ export function App() {
           viewMode={settings.shelfViewMode}
           searchOpen={searchOpen}
           onChangeViewMode={(shelfViewMode) => updateSettings({ shelfViewMode })}
-          onOpenBook={(book) => setScreen({ name: "detail", bookId: book.id })}
+          onOpenBook={(book) => navigateTo({ name: "detail", bookId: book.id })}
           onQuickProgress={(book) => setProgressBook(book)}
           onQuickFinish={handleQuickFinish}
           onToggleFavorite={(book) =>
@@ -543,8 +594,8 @@ export function App() {
               book.isFavorite ? "Removido dos favoritos" : "Adicionado aos favoritos"
             )
           }
-          onAddNew={() => setScreen({ name: "search" })}
-          onGoImport={() => setScreen({ name: "settings" })}
+          onAddNew={() => navigateTo({ name: "search" })}
+          onGoImport={() => navigateTo({ name: "settings" })}
         />
       ) : screen.name === "history" ? (
         <StatsView
@@ -552,7 +603,7 @@ export function App() {
           annualGoal={settings.annualReadingGoal}
           selectedYear={statsYear}
           onChangeYear={setStatsYear}
-          onEditGoal={() => setScreen({ name: "settings" })}
+          onEditGoal={() => navigateTo({ name: "settings" })}
           onOpenWrapped={() =>
             setShareTarget({
               kind: "wrapped",
@@ -560,7 +611,7 @@ export function App() {
               annualGoal: settings.annualReadingGoal,
             })
           }
-          onOpenBook={(book) => setScreen({ name: "detail", bookId: book.id })}
+          onOpenBook={(book) => navigateTo({ name: "detail", bookId: book.id })}
         />
       ) : screen.name === "settings" ? (
         <SettingsView
@@ -569,7 +620,7 @@ export function App() {
           isStoragePersisted={isStoragePersisted}
           driveConnected={driveConnected}
           driveSyncing={driveSyncing}
-          onBack={() => setScreen({ name: "library" })}
+          onBack={() => navigateBack({ name: "library" })}
           onUpdateSettings={updateSettings}
           onDriveSync={(mode, switchAccount) => runDriveSync(mode, switchAccount, false)}
           onDriveSignOut={handleDriveSignOut}
@@ -582,19 +633,20 @@ export function App() {
         <SearchBookView
           existingBooks={books}
           initialQuery={screen.initialQuery}
-          onBack={() => setScreen({ name: "library" })}
+          onBack={() => navigateBack({ name: "library" })}
           onOpenScanner={() => setScannerOpen(true)}
           onOpenManual={(prefill) => setModalBook(prefill ?? null)}
           onQuickAdd={async (draft) => {
             await handleSaveBook(draft, `"${draft.title}" adicionado à estante!`);
-            setScreen({ name: "detail", bookId: draft.id });
+            navigateTo({ name: "detail", bookId: draft.id }, true);
           }}
-          onOpenExisting={(existing) => setScreen({ name: "detail", bookId: existing.id })}
+          onOpenExisting={(existing) => navigateTo({ name: "detail", bookId: existing.id })}
         />
       ) : screen.name === "charmap" && detailBook ? (
         <CharacterMapView
           book={detailBook}
-          onBack={() => setScreen({ name: "detail", bookId: detailBook.id })}
+          allBooks={books}
+          onBack={() => navigateBack({ name: "detail", bookId: detailBook.id })}
           onSaveMap={(characters, characterRelations, toastMsg) => {
             const now = Date.now();
             handleSaveBook(
@@ -614,14 +666,15 @@ export function App() {
         <BookDetailView
           book={detailBook}
           allBooks={books}
-          onBack={() => setScreen({ name: "library" })}
+          onBack={() => navigateBack({ name: "library" })}
           onUpdateBook={(updated, msg) => handleSaveBook(updated, msg ?? "")}
           onEditFull={(book) => setModalBook(book)}
           onOpenProgress={(book) => setProgressBook(book)}
           onExportMarkdown={handleExportMarkdown}
-          onOpenCharacterMap={(book) => setScreen({ name: "charmap", bookId: book.id })}
+          onOpenCharacterMap={(book) => navigateTo({ name: "charmap", bookId: book.id })}
           onOpenSharePost={(book) => setShareTarget({ kind: "book", book })}
           onDelete={handleDeleteBook}
+          onRequestConfirm={requestConfirm}
         />
       ) : (
         <div class="main-content">
@@ -630,7 +683,7 @@ export function App() {
             <button
               type="button"
               class="btn btn-primary btn-sm"
-              onClick={() => setScreen({ name: "library" })}
+              onClick={() => navigateTo({ name: "library" }, true)}
             >
               Voltar para a Estante
             </button>
@@ -645,7 +698,7 @@ export function App() {
             <button
               type="button"
               class={`nav-tab${screen.name === "library" || screen.name === "detail" ? " active" : ""}`}
-              onClick={() => setScreen({ name: "library" })}
+              onClick={() => navigateTo({ name: "library" }, true)}
             >
               <span class="nav-icon">
                 <BookshelfIcon size={21} />
@@ -656,7 +709,7 @@ export function App() {
             <button
               type="button"
               class="nav-add-pill"
-              onClick={() => setScreen({ name: "search" })}
+              onClick={() => navigateTo({ name: "search" })}
             >
               <PlusIcon size={17} />
               <span>Adicionar</span>
@@ -665,7 +718,7 @@ export function App() {
             <button
               type="button"
               class={`nav-tab${screen.name === "history" ? " active" : ""}`}
-              onClick={() => setScreen({ name: "history" })}
+              onClick={() => navigateTo({ name: "history" }, true)}
             >
               <span class="nav-icon">
                 <HistoryIcon size={21} />
@@ -691,10 +744,11 @@ export function App() {
           onSave={async (saved) => {
             await handleSaveBook(saved);
             if (screen.name === "search") {
-              setScreen({ name: "detail", bookId: saved.id });
+              navigateTo({ name: "detail", bookId: saved.id }, true);
             }
           }}
           onDelete={handleDeleteBook}
+          onRequestConfirm={requestConfirm}
         />
       )}
 
@@ -703,7 +757,7 @@ export function App() {
           onClose={() => setScannerOpen(false)}
           onDetected={(isbn) => {
             setScannerOpen(false);
-            setScreen({ name: "search", initialQuery: isbn });
+            navigateTo({ name: "search", initialQuery: isbn });
           }}
         />
       )}
@@ -713,6 +767,13 @@ export function App() {
           target={shareTarget}
           onClose={() => setShareTarget(null)}
           onToast={(msg) => showToast(msg)}
+        />
+      )}
+
+      {confirmDialog && (
+        <ConfirmDialog
+          dialog={confirmDialog}
+          onClose={() => setConfirmDialog(null)}
         />
       )}
 

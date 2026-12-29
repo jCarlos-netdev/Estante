@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -38,8 +38,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check Python syntax
-        run: python3 -m py_compile desktop/drive_sync.py desktop/estante_mapa.py
+      - name: Check Python syntax & unit tests
+        run: |
+          python3 -m py_compile desktop/drive_sync.py desktop/estante_mapa.py
+          python3 -m unittest discover -s desktop/tests -v
 
       - name: Check JS syntax
         run: |
